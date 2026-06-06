@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
 const port     = parseInt(process.env.PORT     ?? '5175', 10);
-const basePath = process.env.BASE_PATH         ?? '/ocorrencias/';
+const basePath = process.env.BASE_PATH         ?? '/';
 
 export default defineConfig({
   base: basePath,
