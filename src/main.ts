@@ -68,6 +68,7 @@ let chartSeparadores: Chart | null = null;
 let chartLojas: Chart | null = null;
 let chartMotivos: Chart | null = null;
 let exibirNumerosGraficos = false;
+let modoSeparadores: 'ocorrencias' | 'volume' = 'volume';
 
 async function carregarDados(): Promise<void> {
     try {
@@ -474,19 +475,50 @@ function renderCharts(filtradas: Ocorrencia[]): void {
 
     const ctxSep = canvas('chartBarrasSeparadores');
     if (ctxSep && filtradas.length) {
-        const dadosSep = contar('nome');
-        const labels = Object.keys(dadosSep).sort((a, b) => dadosSep[b] - dadosSep[a]);
-        const values = labels.map(l => dadosSep[l]);
+        let labels: string[];
+        let values: number[];
+        let datasetLabel: string;
+        let bgColor: string;
+        let borderColor: string;
+
+        if (modoSeparadores === 'volume') {
+            const acc: Record<string, number> = {};
+            filtradas.forEach(o => {
+                acc[o.nome] = (acc[o.nome] || 0) + (o.volume || 0);
+            });
+            const entries = Object.entries(acc).sort((a, b) => b[1] - a[1]);
+            labels = entries.map(e => e[0]);
+            values = entries.map(e => e[1]);
+            datasetLabel = 'Volume (un.)';
+            bgColor = 'rgba(139, 92, 246, 0.7)';
+            borderColor = 'rgba(139, 92, 246, 1)';
+        } else {
+            const dadosSep = contar('nome');
+            labels = Object.keys(dadosSep).sort((a, b) => dadosSep[b] - dadosSep[a]);
+            values = labels.map(l => dadosSep[l]);
+            datasetLabel = 'Ocorrências';
+            bgColor = 'rgba(59, 130, 246, 0.7)';
+            borderColor = 'rgba(59, 130, 246, 1)';
+        }
+
         if (labels.length) {
+            const yOpts: Record<string, unknown> = {
+                beginAtZero: true,
+                ticks: { color: textColor, font: { size: 11 } },
+                grid: { color: gridColor, drawBorder: false }
+            };
+            if (modoSeparadores === 'ocorrencias') {
+                (yOpts.ticks as Record<string, unknown>).stepSize = 1;
+            }
             chartSeparadores = new Chart(ctxSep, {
                 type: 'bar',
                 data: {
                     labels,
                     datasets: [{
-                        label: 'Ocorrências',
+                        label: datasetLabel,
                         data: values,
-                        backgroundColor: 'rgba(59, 130, 246, 0.7)',
-                        borderColor: 'rgba(59, 130, 246, 1)',
+                        backgroundColor: bgColor,
+                        borderColor: borderColor,
                         borderWidth: 1,
                         borderRadius: 4,
                     }]
@@ -496,7 +528,7 @@ function renderCharts(filtradas: Ocorrencia[]): void {
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false }, tooltip: { backgroundColor: isDark ? '#1e293b' : '#fff', titleColor: textColor, bodyColor: textColor } },
                     scales: {
-                        y: { beginAtZero: true, ticks: { stepSize: 1, color: textColor, font: { size: 11 } }, grid: { color: gridColor, drawBorder: false } },
+                        y: yOpts,
                         x: { ticks: { color: textColor, font: { size: 8 }, maxRotation: 90, minRotation: 90, autoSkip: false }, grid: { display: false } }
                     }
                 },
@@ -1033,6 +1065,14 @@ function toggleNumerosGraficos(): void {
     if (btn) btn.textContent = exibirNumerosGraficos ? 'Ocultar Números' : 'Mostrar Números';
 }
 
+function toggleModoSeparadores(): void {
+    modoSeparadores = modoSeparadores === 'volume' ? 'ocorrencias' : 'volume';
+    const btn = document.querySelector('[onclick="toggleModoSeparadores()"]') as HTMLElement;
+    if (btn) btn.textContent = modoSeparadores === 'volume' ? 'Volume' : 'Ocorrências';
+    const filtradas = ocorrenciasFiltradas();
+    renderCharts(filtradas);
+}
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
@@ -1060,6 +1100,7 @@ if (document.readyState === 'loading') {
 (window as Window & typeof globalThis & Record<string, unknown>).render                = render;
 (window as Window & typeof globalThis & Record<string, unknown>).exportarRankings      = exportarRankings;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleNumerosGraficos = toggleNumerosGraficos;
+(window as Window & typeof globalThis & Record<string, unknown>).toggleModoSeparadores = toggleModoSeparadores;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleFullscreen = toggleFullscreen;
 (window as Window & typeof globalThis & Record<string, unknown>).downloadChartPptx = downloadChartPptx;
 (window as Window & typeof globalThis & Record<string, unknown>).exportarLogsCompletos = exportarLogsCompletos;
