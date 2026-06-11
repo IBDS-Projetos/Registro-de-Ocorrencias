@@ -43,6 +43,12 @@ interface Loja {
     nome: string;
 }
 
+interface MultiEanItem {
+    ean: string;
+    volume: number;
+    valor: number;
+}
+
 interface Ocorrencia {
     id: string;
     user: string;
@@ -52,8 +58,10 @@ interface Ocorrencia {
     loja: string;
     nfe?: string;
     chamado?: string;
+    ean?: string | null;
     data: string;
     volume?: number | null;
+    valor?: number | null;
     created_at?: string;
 }
 
@@ -67,7 +75,13 @@ let ultimoFiltroConfirmado = { inicio: '', fim: '' };
 let chartSeparadores: Chart | null = null;
 let chartLojas: Chart | null = null;
 let chartMotivos: Chart | null = null;
+let chartValorSeparadores: Chart | null = null;
 let exibirNumerosGraficos = false;
+let precosEan: Record<string, number> = {};
+try {
+    const saved = localStorage.getItem('precosEan');
+    if (saved) precosEan = JSON.parse(saved);
+} catch { /* ignore */ }
 let modoSeparadores: 'ocorrencias' | 'volume' = 'volume';
 
 async function carregarDados(): Promise<void> {
@@ -239,10 +253,16 @@ async function lancarOcorrencia(): Promise<void> {
     const lojaId   = (document.getElementById('ocLoja')      as HTMLInputElement).dataset.selectedId || '';
     const nfe      = (document.getElementById('ocNFe')       as HTMLInputElement).value.trim();
     const chamado  = (document.getElementById('ocChamado')   as HTMLInputElement).value.trim();
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    const multiEanRaw = eanInput.dataset.multiEan;
+    const ean = multiEanRaw ? multiEanRaw : (eanInput.value.trim() || null);
     const data     = (document.getElementById('ocData')      as HTMLInputElement).value;
 
     const volumeRaw = (document.getElementById('ocVolume') as HTMLInputElement).value.trim();
     const volume = volumeRaw !== '' ? parseInt(volumeRaw, 10) : null;
+
+    const valorRaw = (document.getElementById('ocValor') as HTMLInputElement).value.trim();
+    const valor = valorRaw !== '' ? parseFloat(valorRaw) : null;
 
     const campos = [
         { id: 'ocSeparador', valido: !!sepId },
@@ -272,7 +292,7 @@ async function lancarOcorrencia(): Promise<void> {
 
     const payload: Omit<Ocorrencia, 'id' | 'created_at'> = {
         user: sep.user, nome: sep.nome, setor: sep.setor || 'GERAL',
-        motivo, loja: lojaFull, nfe, chamado, data, volume
+        motivo, loja: lojaFull, nfe, chamado, ean, data, volume, valor
     };
 
     if (duplicado) {
@@ -291,7 +311,12 @@ async function executarLancamento(dados: Omit<Ocorrencia, 'id' | 'created_at'>):
         showToast('Registrado com sucesso!');
         (document.getElementById('ocNFe')     as HTMLInputElement).value = '';
         (document.getElementById('ocChamado') as HTMLInputElement).value = '';
+        const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+        eanInput.value = '';
+        delete eanInput.dataset.multiEan;
+        atualizarVisibilidadeLimparMultiEan();
         (document.getElementById('ocVolume')  as HTMLInputElement).value = '';
+        (document.getElementById('ocValor')   as HTMLInputElement).value = '';
         const inp = document.getElementById('ocSeparador') as HTMLInputElement;
         inp.value = '';
         inp.dataset.selectedId = '';
@@ -380,11 +405,41 @@ function render(): void {
                 <div class="flex gap-3 text-[10px]">
                     <span class="text-slate-500 dark:text-slate-400">NFe: <b>${o.nfe || '—'}</b></span>
                     <span class="text-slate-500 dark:text-slate-400">CH: <b>${o.chamado || '—'}</b></span>
+                    <span class="text-slate-500 dark:text-slate-400">EAN: <b>${(() => {
+                        if (!o.ean) return '—';
+                        if (!o.ean.startsWith('[')) return o.ean;
+                        try {
+                            const eans: MultiEanItem[] = JSON.parse(o.ean);
+                            const tooltipItems = eans.map(e =>
+                                `<div class="flex gap-2 text-[10px] text-slate-600 dark:text-slate-300"><span class="font-bold text-blue-600 dark:text-blue-400 w-32 truncate">${e.ean}</span><span class="w-12 text-center">${e.volume || 0} un.</span><span class="w-16 text-right">R$ ${(e.valor || 0).toFixed(2)}</span></div>`
+                            ).join('');
+                            const jsonAttr = encodeURIComponent(o.ean);
+                            return `<span class="relative group cursor-pointer" onclick="copiarMultiEan('${jsonAttr}')">
+                                Múltiplos EANs
+                                <div class="absolute left-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl shadow-2xl z-50 p-3 hidden group-hover:block min-w-[280px]">
+                                    <div class="flex gap-2 text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 pb-1 border-b border-slate-100 dark:border-slate-700">
+                                        <span class="w-32">EAN</span>
+                                        <span class="w-12 text-center">Volume</span>
+                                        <span class="w-16 text-right">Valor</span>
+                                    </div>
+                                    ${tooltipItems}
+                                </div>
+                            </span>`;
+                        } catch {
+                            return o.ean;
+                        }
+                    })()}</b></span>
                 </div>
             </td>
             <td class="p-4 text-center">
                 ${o.volume != null
                     ? `<span class="inline-block bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold px-2 py-0.5 rounded text-[10px]">${o.volume} un.</span>`
+                    : `<span class="text-slate-300 dark:text-slate-500 text-[10px]">—</span>`
+                }
+            </td>
+            <td class="p-4 text-center">
+                ${o.valor != null
+                    ? `<span class="inline-block bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 font-bold px-2 py-0.5 rounded text-[10px]">R$ ${o.valor.toFixed(2)}</span>`
                     : `<span class="text-slate-300 dark:text-slate-500 text-[10px]">—</span>`
                 }
             </td>
@@ -403,7 +458,7 @@ function render(): void {
     const mountRank = (data: Record<string, number>, elementId: string) => {
         const sorted = Object.entries(data).sort((a, b) => b[1] - a[1]);
         (document.getElementById(elementId) as HTMLElement).innerHTML =
-            `<div class="max-h-[280px] overflow-y-auto custom-scroll space-y-3">` +
+            `<div class="max-h-[400px] overflow-y-auto custom-scroll space-y-3">` +
             sorted.map(([k, v], i) => `
             <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-700">
                 <div class="flex items-center gap-2 truncate w-3/4">
@@ -416,6 +471,94 @@ function render(): void {
     };
     mountRank(rankS, 'rankSeparadores');
     mountRank(rankL, 'rankLojas');
+
+    const rankValorData: Record<string, Record<string, { volume: number; valor: number }>> = {};
+    filtradas.forEach(o => {
+        if (!rankValorData[o.nome]) rankValorData[o.nome] = {};
+        if (!rankValorData[o.nome][o.motivo]) rankValorData[o.nome][o.motivo] = { volume: 0, valor: 0 };
+        rankValorData[o.nome][o.motivo].volume += o.volume || 0;
+        rankValorData[o.nome][o.motivo].valor += o.valor || 0;
+    });
+
+    const motivos = ['Avaria', 'Sobras', 'Faltas', 'Não definido'];
+    const sortedRankValor = Object.entries(rankValorData)
+        .map(([nome, motivosData]) => ({
+            nome,
+            motivos: motivosData,
+            totalValor: Object.values(motivosData).reduce((s, m) => s + m.valor, 0)
+        }))
+        .sort((a, b) => b.totalValor - a.totalValor);
+
+    (document.getElementById('rankValor') as HTMLElement).innerHTML = `
+        <table class="w-full text-left text-[10px]">
+            <thead class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-600 text-slate-400 dark:text-slate-300 sticky top-0 z-10">
+                <tr>
+                    <th class="p-2 font-semibold">#</th>
+                    <th class="p-2 font-semibold">Colaborador</th>
+                    ${motivos.map(m => `<th class="p-2 text-center font-semibold">${m}</th>`).join('')}
+                    <th class="p-2 text-center font-semibold text-green-600">Total R$</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                ${sortedRankValor.map((item, i) => `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                        <td class="p-2 text-slate-400 dark:text-slate-300 font-bold">${i + 1}°</td>
+                        <td class="p-2 font-bold text-slate-700 dark:text-slate-200 uppercase">${item.nome}</td>
+                        ${motivos.map(m => {
+                            const d = item.motivos[m];
+                            return d
+                                ? `<td class="p-2 text-center text-slate-600 dark:text-slate-300">${d.volume > 0 ? `${d.volume} un. / ` : ''}R$ ${d.valor.toFixed(2)}</td>`
+                                : `<td class="p-2 text-center text-slate-300 dark:text-slate-500">—</td>`;
+                        }).join('')}
+                        <td class="p-2 text-center font-bold text-green-600">R$ ${item.totalValor.toFixed(2)}</td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    `;
+
+    const chamadosAgrupados = filtradas
+        .filter(o => o.chamado)
+        .reduce<Record<string, Ocorrencia[]>>((acc, o) => {
+            if (!acc[o.chamado!]) acc[o.chamado!] = [];
+            acc[o.chamado!].push(o);
+            return acc;
+        }, {});
+    const sortedChamados = Object.entries(chamadosAgrupados)
+        .sort((a, b) => b[1].length - a[1].length);
+    const chamadosRows: string[] = [];
+    sortedChamados.forEach(([chamado, ocorrencias]) => {
+        ocorrencias.forEach((o, i) => {
+            const statusClass = o.motivo.toLowerCase().replace(/s$/, '');
+            const volDisplay = o.volume != null ? o.volume + ' un.' : '—';
+            const valDisplay = o.valor != null ? 'R$ ' + o.valor.toFixed(2) : '—';
+            chamadosRows.push('<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">' +
+                (i === 0
+                    ? '<td class="p-2 font-bold text-slate-700 dark:text-slate-200 align-middle" rowspan="' + ocorrencias.length + '">' + chamado + '</td>'
+                    : '') +
+                '<td class="p-2"><span class="status-pill ' + statusClass + '">' + o.motivo + '</span></td>' +
+                '<td class="p-2 text-slate-600 dark:text-slate-300 uppercase">' + o.user + ' - ' + o.nome + '</td>' +
+                '<td class="p-2 text-center text-slate-600 dark:text-slate-300">' + volDisplay + '</td>' +
+                '<td class="p-2 text-center text-slate-600 dark:text-slate-300">' + valDisplay + '</td>' +
+                '</tr>');
+        });
+    });
+    (document.getElementById('rankChamados') as HTMLElement).innerHTML =
+        '<table class="w-full text-left text-[10px]">' +
+            '<thead class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-600 text-slate-400 dark:text-slate-300 sticky top-0 z-10">' +
+                '<tr>' +
+                    '<th class="p-2 font-semibold">Chamado</th>' +
+                    '<th class="p-2 font-semibold">Motivo</th>' +
+                    '<th class="p-2 font-semibold">Separador</th>' +
+                    '<th class="p-2 text-center font-semibold">Volume</th>' +
+                    '<th class="p-2 text-center font-semibold">Valor</th>' +
+                '</tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-slate-100 dark:divide-slate-700">' +
+                chamadosRows.join('') +
+            '</tbody>' +
+        '</table>';
+
     renderCharts(filtradas);
 }
 
@@ -423,6 +566,7 @@ function renderCharts(filtradas: Ocorrencia[]): void {
     if (chartSeparadores) { chartSeparadores.destroy(); chartSeparadores = null; }
     if (chartLojas) { chartLojas.destroy(); chartLojas = null; }
     if (chartMotivos) { chartMotivos.destroy(); chartMotivos = null; }
+    if (chartValorSeparadores) { chartValorSeparadores.destroy(); chartValorSeparadores = null; }
 
     const isDark = document.documentElement.classList.contains('dark');
     const textColor = isDark ? '#94a3b8' : '#64748b';
@@ -453,8 +597,8 @@ function renderCharts(filtradas: Ocorrencia[]): void {
                     const pct = ((val / total) * 100).toFixed(1);
                     const angle = (arc as ArcElement).startAngle + ((arc as ArcElement).endAngle - (arc as ArcElement).startAngle) / 2;
                     const radius = ((arc as ArcElement).outerRadius + (arc as ArcElement).innerRadius) / 2;
-                    const x = (arc as ArcElement).x + Math.cos(angle - Math.PI / 2) * radius;
-                    const y = (arc as ArcElement).y + Math.sin(angle - Math.PI / 2) * radius;
+                    const x = (arc as ArcElement).x + Math.cos(angle) * radius;
+                    const y = (arc as ArcElement).y + Math.sin(angle) * radius;
                     ctx.fillStyle = '#fff';
                     ctx.font = 'bold 11px Inter, sans-serif';
                     ctx.fillText(`${pct}%`, x, y + 4);
@@ -529,6 +673,43 @@ function renderCharts(filtradas: Ocorrencia[]): void {
                     plugins: { legend: { display: false }, tooltip: { backgroundColor: isDark ? '#1e293b' : '#fff', titleColor: textColor, bodyColor: textColor } },
                     scales: {
                         y: yOpts,
+                        x: { ticks: { color: textColor, font: { size: 8 }, maxRotation: 90, minRotation: 90, autoSkip: false }, grid: { display: false } }
+                    }
+                },
+                plugins: [{ afterDraw }]
+            });
+        }
+    }
+
+    const ctxValorSep = canvas('chartBarrasValorSeparadores');
+    if (ctxValorSep && filtradas.length) {
+        const acc: Record<string, number> = {};
+        filtradas.forEach(o => {
+            if (o.valor != null) acc[o.nome] = (acc[o.nome] || 0) + o.valor;
+        });
+        const entries = Object.entries(acc).sort((a, b) => b[1] - a[1]);
+        const labels = entries.map(e => e[0]);
+        const values = entries.map(e => e[1]);
+        if (labels.length) {
+            chartValorSeparadores = new Chart(ctxValorSep, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Valor Total (R$)',
+                        data: values,
+                        backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { backgroundColor: isDark ? '#1e293b' : '#fff', titleColor: textColor, bodyColor: textColor, callbacks: { label: (ctx) => `R$ ${Number(ctx.raw).toFixed(2)}` } } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { color: textColor, font: { size: 11 }, callback: (v) => `R$${v}` }, grid: { color: gridColor, drawBorder: false } },
                         x: { ticks: { color: textColor, font: { size: 8 }, maxRotation: 90, minRotation: 90, autoSkip: false }, grid: { display: false } }
                     }
                 },
@@ -630,6 +811,67 @@ function exportarRankings(): void {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, wsSep, 'Ranking');
         XLSX.writeFile(wb, 'Ranking.xlsx');
+    });
+}
+
+function exportarAbaAtiva(): void {
+    const filtradas = ocorrenciasFiltradas();
+    const abaAtiva = document.getElementById('tabOcorrencias')?.classList.contains('bg-blue-600') ? 'ocorrencias'
+        : document.getElementById('tabValor')?.classList.contains('bg-blue-600') ? 'valor'
+        : 'chamados';
+
+    confirmarDownload(`Deseja baixar a aba "${abaAtiva === 'ocorrencias' ? 'Ranking de Ocorrências' : abaAtiva === 'valor' ? 'Ranking por Valor' : 'Valor por Chamado'}"?`, () => {
+        if (abaAtiva === 'ocorrencias') {
+            const rankS: Record<string, { qtd: number; setor: string }> = {};
+            filtradas.forEach(o => {
+                if (!rankS[o.nome]) rankS[o.nome] = { qtd: 0, setor: o.setor || 'N/A' };
+                rankS[o.nome].qtd++;
+            });
+            const data = Object.entries(rankS)
+                .map(([nome, info]) => ({ Colaborador: nome, Setor: info.setor, Ocorrências: info.qtd }))
+                .sort((a, b) => b.Ocorrências - a.Ocorrências);
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Ranking');
+            XLSX.writeFile(wb, 'Ranking_Ocorrencias.xlsx');
+        } else if (abaAtiva === 'valor') {
+            const motivos = ['Avaria', 'Sobras', 'Faltas', 'Não definido'];
+            const rankData: Record<string, Record<string, { volume: number; valor: number }>> = {};
+            filtradas.forEach(o => {
+                if (!rankData[o.nome]) rankData[o.nome] = {};
+                if (!rankData[o.nome][o.motivo]) rankData[o.nome][o.motivo] = { volume: 0, valor: 0 };
+                rankData[o.nome][o.motivo].volume += o.volume || 0;
+                rankData[o.nome][o.motivo].valor += o.valor || 0;
+            });
+            const sorted = Object.entries(rankData)
+                .map(([nome, motivosData]) => {
+                    const row: Record<string, string | number> = { Colaborador: nome };
+                    let totalValor = 0;
+                    motivos.forEach(m => {
+                        const d = motivosData[m];
+                        row[`${m} Volume`] = d?.volume || 0;
+                        row[`${m} Valor`] = d?.valor || 0;
+                        if (d) totalValor += d.valor;
+                    });
+                    row['Total R$'] = totalValor;
+                    return row;
+                })
+                .sort((a, b) => Number(b['Total R$']) - Number(a['Total R$']));
+            const ws = XLSX.utils.json_to_sheet(sorted);
+            ws['!cols'] = [{ wch: 25 }, ...motivos.flatMap(() => [{ wch: 10 }, { wch: 12 }]), { wch: 12 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Ranking por Valor');
+            XLSX.writeFile(wb, 'Ranking_Valor.xlsx');
+        } else {
+            const data = filtradas
+                .filter(o => o.chamado)
+                .map(o => ({ Chamado: o.chamado, Motivo: o.motivo, Separador: `${o.user} - ${o.nome}`, Volume: o.volume || 0, Valor: o.valor || 0 }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            ws['!cols'] = [{ wch: 15 }, { wch: 12 }, { wch: 25 }, { wch: 8 }, { wch: 12 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Valor por Chamado');
+            XLSX.writeFile(wb, 'Valor_por_Chamado.xlsx');
+        }
     });
 }
 
@@ -839,7 +1081,7 @@ function setupOcLojaAutocomplete(): void {
 }
 
 function setupEnterNavigation(): void {
-    const fields = ['ocMotivo', 'ocLoja', 'ocNFe', 'ocChamado', 'ocVolume', 'ocData'];
+    const fields = ['ocMotivo', 'ocLoja', 'ocNFe', 'ocChamado', 'ocEan', 'ocVolume', 'ocValor', 'ocData'];
     fields.forEach((id, index) => {
         const element = document.getElementById(id);
         if (element) {
@@ -886,6 +1128,236 @@ function setupDrawerEnterNavigation(): void {
             }
         });
     });
+}
+
+function configurarAutoPrecoEan(): void {
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    const volInput = document.getElementById('ocVolume') as HTMLInputElement;
+    const valInput = document.getElementById('ocValor') as HTMLInputElement;
+    function recalcularValor(): void {
+        const ean = eanInput.value.trim();
+        const vol = volInput.value.trim();
+        const unitario = precosEan[ean];
+        if (unitario != null && vol !== '') {
+            valInput.value = (unitario * parseInt(vol, 10)).toFixed(2);
+        } else if (unitario != null) {
+            valInput.value = unitario.toFixed(2);
+        } else {
+            valInput.value = '';
+        }
+    }
+
+    eanInput.addEventListener('input', () => {
+        if (eanInput.dataset.multiEan) {
+            delete eanInput.dataset.multiEan;
+            atualizarVisibilidadeLimparMultiEan();
+        }
+        recalcularValor();
+    });
+    eanInput.addEventListener('blur', recalcularValor);
+    volInput.addEventListener('input', recalcularValor);
+}
+
+function abrirModalMultiEan(): void {
+    (document.getElementById('multiEanModalOverlay') as HTMLElement).style.display = 'block';
+    renderMultiEanList();
+}
+
+function fecharModalMultiEan(): void {
+    (document.getElementById('multiEanModalOverlay') as HTMLElement).style.display = 'none';
+}
+
+function renderMultiEanList(): void {
+    const container = document.getElementById('multiEanList') as HTMLElement;
+    const items = obterMultiEanItems();
+    if (items.length === 0) {
+        container.innerHTML = '<p class="text-slate-400 dark:text-slate-500 text-sm text-center py-8">Nenhum EAN adicionado. Clique em "Adicionar EAN" para começar.</p>';
+        return;
+    }
+    container.innerHTML = items.map((item, index) => `
+        <div class="p-3 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Item ${index + 1}</span>
+                <button onclick="removerItemMultiEan(${index})" class="text-slate-400 hover:text-red-500 transition-colors p-1" title="Remover">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="grid grid-cols-[1fr_60px_80px] gap-2">
+                <div>
+                    <label class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-0.5">EAN</label>
+                    <input type="text" value="${item.ean}" data-idx="${index}" data-field="ean" placeholder="Código" class="multi-ean-input w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2 rounded-lg text-xs outline-none text-slate-700 dark:text-slate-200 focus:ring-2 ring-blue-500/20">
+                </div>
+                <div>
+                    <label class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-0.5">Vol.</label>
+                    <input type="number" value="${item.volume}" data-idx="${index}" data-field="volume" placeholder="0" min="0" class="multi-ean-vol w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2 rounded-lg text-xs outline-none text-slate-700 dark:text-slate-200 focus:ring-2 ring-blue-500/20">
+                </div>
+                <div>
+                    <label class="text-[8px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-0.5">Valor</label>
+                    <input type="number" value="${item.valor}" data-idx="${index}" data-field="valor" placeholder="0,00" min="0" step="0.01" class="multi-ean-valor w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2 rounded-lg text-xs outline-none text-slate-700 dark:text-slate-200 focus:ring-2 ring-blue-500/20">
+                </div>
+            </div>
+        </div>
+    `).join('');
+
+    function recalcularEan(idx: number): void {
+        const items = obterMultiEanItems();
+        const eanInput = container.querySelector<HTMLInputElement>(`.multi-ean-input[data-idx="${idx}"]`);
+        const volInput = container.querySelector<HTMLInputElement>(`.multi-ean-vol[data-idx="${idx}"]`);
+        const valInput = container.querySelector<HTMLInputElement>(`.multi-ean-valor[data-idx="${idx}"]`);
+        if (!eanInput || !valInput) return;
+        const ean = eanInput.value.trim();
+        const vol = parseFloat(volInput?.value || '0') || 0;
+    items[idx].ean = ean;
+    items[idx].volume = vol;
+    const unitario = precosEan[ean];
+        if (unitario != null) {
+            const calc = vol > 0 ? unitario * vol : unitario;
+            valInput.value = calc.toFixed(2);
+            items[idx].valor = calc;
+        } else {
+            valInput.value = '';
+            items[idx].valor = 0;
+        }
+        salvarMultiEanItems(items);
+    }
+
+    container.querySelectorAll<HTMLInputElement>('.multi-ean-input').forEach(input => {
+        const idx = parseInt(input.dataset.idx!, 10);
+        input.addEventListener('input', () => recalcularEan(idx));
+        input.addEventListener('blur', () => recalcularEan(idx));
+    });
+
+    container.querySelectorAll<HTMLInputElement>('.multi-ean-vol').forEach(input => {
+        input.addEventListener('input', () => {
+            const idx = parseInt(input.dataset.idx!, 10);
+            recalcularEan(idx);
+        });
+    });
+}
+
+function obterMultiEanItems(): MultiEanItem[] {
+    try {
+        const raw = (document.getElementById('ocEan') as HTMLInputElement).dataset.multiEan;
+        return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+}
+
+function salvarMultiEanItems(items: MultiEanItem[]): void {
+    (document.getElementById('ocEan') as HTMLInputElement).dataset.multiEan = JSON.stringify(items);
+}
+
+function adicionarItemMultiEan(): void {
+    const items = obterMultiEanItems();
+    items.push({ ean: '', volume: 0, valor: 0 });
+    salvarMultiEanItems(items);
+    renderMultiEanList();
+    const inputs = document.querySelectorAll<HTMLInputElement>('#multiEanList input[data-field="ean"]');
+    if (inputs.length) setTimeout(() => inputs[inputs.length - 1].focus(), 50);
+}
+
+function removerItemMultiEan(index: number): void {
+    const items = obterMultiEanItems();
+    items.splice(index, 1);
+    salvarMultiEanItems(items);
+    renderMultiEanList();
+}
+
+function copiarMultiEan(jsonEncoded: string): void {
+    try {
+        const eans: MultiEanItem[] = JSON.parse(decodeURIComponent(jsonEncoded));
+        const texto = eans.map(e => `${e.ean} | ${e.volume || 0} un. | R$ ${(e.valor || 0).toFixed(2)}`).join('\n');
+        navigator.clipboard.writeText(texto).then(() => {
+            showToast('Dados dos EANs copiados!');
+        }).catch(() => {
+            showToast('Erro ao copiar.');
+        });
+    } catch { /* ignore */ }
+}
+
+function atualizarVisibilidadeLimparMultiEan(): void {
+    const btn = document.getElementById('btnLimparMultiEan') as HTMLElement;
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    btn.classList.toggle('hidden', !eanInput.dataset.multiEan);
+}
+
+function limparMultiEan(): void {
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    delete eanInput.dataset.multiEan;
+    eanInput.value = '';
+    (document.getElementById('ocVolume') as HTMLInputElement).value = '';
+    (document.getElementById('ocValor') as HTMLInputElement).value = '';
+    atualizarVisibilidadeLimparMultiEan();
+    eanInput.focus();
+}
+
+function confirmarMultiEan(): void {
+    let items = obterMultiEanItems().filter(item => item.ean.trim() !== '');
+    if (items.length === 0) {
+        showToast('Adicione pelo menos um EAN válido!');
+        return;
+    }
+    const totalValor = items.reduce((sum, item) => sum + item.valor, 0);
+    const totalVolume = items.reduce((sum, item) => sum + item.volume, 0);
+    (document.getElementById('ocEan') as HTMLInputElement).value = 'Múltiplos EANs';
+    (document.getElementById('ocVolume') as HTMLInputElement).value = totalVolume > 0 ? String(totalVolume) : '';
+    (document.getElementById('ocValor') as HTMLInputElement).value = totalValor > 0 ? totalValor.toFixed(2) : '';
+    salvarMultiEanItems(items);
+    fecharModalMultiEan();
+    atualizarVisibilidadeLimparMultiEan();
+    showToast(`Múltiplos EANs registrados: ${items.length} itens`);
+}
+
+function importarPrecosEan(): void {
+    (document.getElementById('importModalOverlay') as HTMLElement).style.display = 'block';
+}
+
+function abrirSeletorArquivoEan(): void {
+    (document.getElementById('importModalOverlay') as HTMLElement).style.display = 'none';
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.xlsx,.xls';
+    input.onchange = (e: Event) => {
+        const file = (e.target as HTMLInputElement).files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev: ProgressEvent<FileReader>) => {
+            const data = new Uint8Array(ev.target!.result as ArrayBuffer);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet);
+            const map: Record<string, number> = {};
+            json.forEach(row => {
+                const ean = String(row['EAN'] || row['ean'] || '').trim();
+                const valor = parseFloat(String(row['Valor'] || row['valor'] || '').replace(',', '.'));
+                if (ean && !isNaN(valor)) map[ean] = valor;
+            });
+            precosEan = map;
+            localStorage.setItem('precosEan', JSON.stringify(map));
+            showToast(`Importados ${Object.keys(map).length} preços de EAN`);
+        };
+        reader.readAsArrayBuffer(file);
+    };
+    input.click();
+}
+
+function limparPrecosEan(): void {
+    precosEan = {};
+    localStorage.removeItem('precosEan');
+    showToast('Preços EAN removidos!');
+    (document.getElementById('importModalOverlay') as HTMLElement).style.display = 'none';
+}
+
+function fecharModalImportar(): void {
+    (document.getElementById('importModalOverlay') as HTMLElement).style.display = 'none';
+}
+
+function baixarTemplatePrecos(): void {
+    const data = [{ EAN: '', Valor: '' }];
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = [{ wch: 20 }, { wch: 15 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Preços');
+    XLSX.writeFile(wb, 'Template_Precos_EAN.xlsx');
 }
 
 function toggleModoNoturno(): void {
@@ -979,9 +1451,9 @@ async function init(): Promise<void> {
     const dataFim       = document.getElementById('rankDataFim')    as HTMLInputElement | null;
     const dataOcorrencia = document.getElementById('ocData')        as HTMLInputElement | null;
 
-    const tresDiasAtras = new Date();
-    tresDiasAtras.setDate(tresDiasAtras.getDate() - 3);
-    if (dataInicio)     dataInicio.value     = tresDiasAtras.toISOString().split('T')[0];
+    const umDiaAtras = new Date();
+    umDiaAtras.setDate(umDiaAtras.getDate() - 1);
+    if (dataInicio)     dataInicio.value     = umDiaAtras.toISOString().split('T')[0];
     if (dataFim)        dataFim.value        = hoje;
     if (dataOcorrencia) dataOcorrencia.value = hoje;
 
@@ -991,38 +1463,19 @@ async function init(): Promise<void> {
     setupOcLojaAutocomplete();
     setupEnterNavigation();
     setupDrawerEnterNavigation();
+    configurarAutoPrecoEan();
+    atualizarVisibilidadeLimparMultiEan();
     aplicarModoNoturno();
     aplicarSidebar();
 
-    ultimoFiltroConfirmado = { inicio: dataInicio?.value || '', fim: dataFim?.value || '' };
-
-    function handleDateChange(): void {
-        const inicio = (document.getElementById('rankDataInicio') as HTMLInputElement).value;
-        const fim = (document.getElementById('rankDataFim') as HTMLInputElement).value;
-        if (inicio && fim) {
-            const dias = Math.ceil((new Date(fim).getTime() - new Date(inicio).getTime()) / (1000 * 60 * 60 * 24));
-            if (dias > 60) {
-                confirmarDownload(
-                    'O período selecionado tem mais de 2 meses. Carregar e exportar muitos dados repetidamente pode consumir todo o plano gratuito do banco. Deseja continuar?',
-                    () => {
-                        ultimoFiltroConfirmado = { inicio, fim };
-                        carregarDados();
-                    },
-                    true,
-                    () => {
-                        (document.getElementById('rankDataInicio') as HTMLInputElement).value = ultimoFiltroConfirmado.inicio;
-                        (document.getElementById('rankDataFim') as HTMLInputElement).value = ultimoFiltroConfirmado.fim;
-                    }
-                );
-                return;
-            }
-        }
-        ultimoFiltroConfirmado = { inicio, fim };
-        carregarDados();
+    const graficosContent = document.getElementById('graficosContent') as HTMLElement;
+    const graficosIcon = document.getElementById('iconeToggleGraficos') as HTMLElement;
+    if (graficosContent && localStorage.getItem('graficosAberto') === 'true') {
+        graficosContent.classList.remove('hidden');
+        if (graficosIcon) graficosIcon.style.transform = 'rotate(180deg)';
     }
 
-    if (dataInicio) dataInicio.addEventListener('change', handleDateChange);
-    if (dataFim)    dataFim.addEventListener('change', handleDateChange);
+    ultimoFiltroConfirmado = { inicio: dataInicio?.value || '', fim: dataFim?.value || '' };
 }
 
 function downloadChartPptx(canvasId: string): void {
@@ -1065,6 +1518,57 @@ function toggleNumerosGraficos(): void {
     if (btn) btn.textContent = exibirNumerosGraficos ? 'Ocultar Números' : 'Mostrar Números';
 }
 
+function toggleGraficos(): void {
+    const content = document.getElementById('graficosContent') as HTMLElement;
+    const icon = document.getElementById('iconeToggleGraficos') as HTMLElement;
+    const aberto = content.classList.toggle('hidden');
+    icon.style.transform = aberto ? 'rotate(0deg)' : 'rotate(180deg)';
+    localStorage.setItem('graficosAberto', aberto ? 'false' : 'true');
+}
+
+function alternarAbaRanking(aba: 'ocorrencias' | 'valor' | 'chamados'): void {
+    const tabOcorr = document.getElementById('tabOcorrencias') as HTMLElement;
+    const tabValor = document.getElementById('tabValor') as HTMLElement;
+    const tabChamados = document.getElementById('tabChamados') as HTMLElement;
+    const contentOcorr = document.getElementById('rankOcorrenciasContent') as HTMLElement;
+    const contentValor = document.getElementById('rankValorContent') as HTMLElement;
+    const contentChamados = document.getElementById('rankChamadosContent') as HTMLElement;
+
+    const cls = (ativo: boolean) => ativo ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300';
+    tabOcorr.className = `text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg transition-all ${cls(aba === 'ocorrencias')}`;
+    tabValor.className = `text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg transition-all ${cls(aba === 'valor')}`;
+    tabChamados.className = `text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg transition-all ${cls(aba === 'chamados')}`;
+
+    contentOcorr.classList.toggle('hidden', aba !== 'ocorrencias');
+    contentValor.classList.toggle('hidden', aba !== 'valor');
+    contentChamados.classList.toggle('hidden', aba !== 'chamados');
+}
+
+function aplicarFiltroData(): void {
+    const inicio = (document.getElementById('rankDataInicio') as HTMLInputElement).value;
+    const fim = (document.getElementById('rankDataFim') as HTMLInputElement).value;
+    if (inicio && fim) {
+        const dias = Math.ceil((new Date(fim).getTime() - new Date(inicio).getTime()) / (1000 * 60 * 60 * 24));
+        if (dias > 60) {
+            confirmarDownload(
+                'O período selecionado tem mais de 2 meses. Carregar e exportar muitos dados repetidamente pode consumir todo o plano gratuito do banco. Deseja continuar?',
+                () => {
+                    ultimoFiltroConfirmado = { inicio, fim };
+                    carregarDados();
+                },
+                true,
+                () => {
+                    (document.getElementById('rankDataInicio') as HTMLInputElement).value = ultimoFiltroConfirmado.inicio;
+                    (document.getElementById('rankDataFim') as HTMLInputElement).value = ultimoFiltroConfirmado.fim;
+                }
+            );
+            return;
+        }
+    }
+    ultimoFiltroConfirmado = { inicio, fim };
+    carregarDados();
+}
+
 function toggleModoSeparadores(): void {
     modoSeparadores = modoSeparadores === 'volume' ? 'ocorrencias' : 'volume';
     const btn = document.querySelector('[onclick="toggleModoSeparadores()"]') as HTMLElement;
@@ -1099,6 +1603,10 @@ if (document.readyState === 'loading') {
 (window as Window & typeof globalThis & Record<string, unknown>).fecharModal           = fecharModal;
 (window as Window & typeof globalThis & Record<string, unknown>).render                = render;
 (window as Window & typeof globalThis & Record<string, unknown>).exportarRankings      = exportarRankings;
+(window as Window & typeof globalThis & Record<string, unknown>).exportarAbaAtiva       = exportarAbaAtiva;
+(window as Window & typeof globalThis & Record<string, unknown>).abrirSeletorArquivoEan = abrirSeletorArquivoEan;
+(window as Window & typeof globalThis & Record<string, unknown>).limparPrecosEan        = limparPrecosEan;
+(window as Window & typeof globalThis & Record<string, unknown>).fecharModalImportar    = fecharModalImportar;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleNumerosGraficos = toggleNumerosGraficos;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleModoSeparadores = toggleModoSeparadores;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleFullscreen = toggleFullscreen;
@@ -1106,3 +1614,16 @@ if (document.readyState === 'loading') {
 (window as Window & typeof globalThis & Record<string, unknown>).exportarLogsCompletos = exportarLogsCompletos;
 (window as Window & typeof globalThis & Record<string, unknown>).exportarColaboradores = exportarColaboradores;
 (window as Window & typeof globalThis & Record<string, unknown>).filtrarUsuarios       = filtrarUsuarios;
+(window as Window & typeof globalThis & Record<string, unknown>).importarPrecosEan     = importarPrecosEan;
+(window as Window & typeof globalThis & Record<string, unknown>).baixarTemplatePrecos  = baixarTemplatePrecos;
+(window as Window & typeof globalThis & Record<string, unknown>).alternarAbaRanking    = alternarAbaRanking;
+(window as Window & typeof globalThis & Record<string, unknown>).toggleGraficos        = toggleGraficos;
+(window as Window & typeof globalThis & Record<string, unknown>).abrirModalMultiEan    = abrirModalMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).fecharModalMultiEan   = fecharModalMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).adicionarItemMultiEan = adicionarItemMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).removerItemMultiEan   = removerItemMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).confirmarMultiEan     = confirmarMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).copiarMultiEan        = copiarMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).aplicarFiltroData    = aplicarFiltroData;
+(window as Window & typeof globalThis & Record<string, unknown>).limparMultiEan      = limparMultiEan;
+
