@@ -30,6 +30,300 @@ if (!supabaseUrl || !supabaseKey) {
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+// ===== AUTH COM SUPABASE AUTH + RLS =====
+
+interface AuthUser {
+    id: string;
+    codigo: string;
+    nome: string;
+    funcao: 'admin' | 'user';
+    ativo: boolean;
+}
+
+let currentUser: AuthUser | null = null;
+let abaAtiva: 'ocorrencias' | 'valor' | 'chamados' = 'ocorrencias';
+
+function showApp(): void {
+    const loginScreen = document.getElementById('loginScreen');
+    const appContent = document.getElementById('appContent');
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (appContent) appContent.style.display = 'block';
+}
+
+function showLogin(): void {
+    const loginScreen = document.getElementById('loginScreen');
+    const appContent = document.getElementById('appContent');
+    const logoutBtn = document.getElementById('btnLogout') as HTMLElement;
+    if (loginScreen) loginScreen.style.display = 'flex';
+    if (appContent) appContent.style.display = 'none';
+    if (logoutBtn) logoutBtn.style.display = 'none';
+    (document.getElementById('loginCodigo') as HTMLInputElement).value = '';
+    (document.getElementById('loginSenha') as HTMLInputElement).value = '';
+}
+
+function atualizarVisibilidadeAdmin(): void {
+    const sidebarSection = document.getElementById('adminUserSection') as HTMLElement;
+    const drawerSection = document.getElementById('adminUserDrawerSection') as HTMLElement;
+    const logoutBtn = document.getElementById('btnLogout') as HTMLElement;
+    const isAdmin = currentUser?.funcao === 'admin';
+    sidebarSection?.classList.toggle('hidden', !isAdmin);
+    drawerSection?.classList.toggle('hidden', !isAdmin);
+    if (logoutBtn) logoutBtn.style.display = currentUser ? '' : 'none';
+}
+
+async function carregarPerfil(): Promise<boolean> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return false;
+    const { data } = await supabase
+        .from('usuarios')
+        .select('*')
+        .eq('id', session.user.id)
+        .single();
+    if (!data || !data.ativo) {
+        await supabase.auth.signOut();
+        return false;
+    }
+    currentUser = data as AuthUser;
+    return true;
+}
+
+async function fazerLogin(codigo: string, senha: string): Promise<string | null> {
+    const email = codigo.includes('@') ? codigo : codigo + '@usuario.ocorrencias';
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha });
+    if (error) {
+        if (error.message.includes('Invalid login credentials')) return 'Código ou senha inválidos!';
+        return 'Erro: ' + error.message;
+    }
+    const ok = await carregarPerfil();
+    if (!ok) {
+        await supabase.auth.signOut();
+        return 'Usuário desativado ou não encontrado!';
+    }
+    atualizarVisibilidadeAdmin();
+    showApp();
+    if (currentUser?.funcao === 'admin') await carregarUsuarios();
+    await carregarDados();
+    return null;
+}
+
+async function fazerLogout(): Promise<void> {
+    fecharPerfil();
+    await supabase.auth.signOut();
+    currentUser = null;
+    showLogin();
+}
+
+function abrirPerfil(): void {
+    if (!currentUser) return;
+    const overlay = document.getElementById('perfilModalOverlay') as HTMLElement;
+    (document.getElementById('perfilNome') as HTMLElement).textContent = currentUser.nome;
+    (document.getElementById('perfilEmail') as HTMLElement).textContent = currentUser.codigo;
+    (document.getElementById('perfilNomeInput') as HTMLInputElement).value = currentUser.nome;
+    (document.getElementById('perfilSenhaInput') as HTMLInputElement).value = '';
+    (document.getElementById('perfilAvatar') as HTMLElement).textContent = currentUser.nome.charAt(0);
+    overlay.style.display = 'block';
+}
+
+function fecharPerfil(): void {
+    (document.getElementById('perfilModalOverlay') as HTMLElement).style.display = 'none';
+}
+
+async function salvarPerfil(): Promise<void> {
+    const nome = (document.getElementById('perfilNomeInput') as HTMLInputElement).value.trim().toUpperCase();
+    const senha = (document.getElementById('perfilSenhaInput') as HTMLInputElement).value;
+    if (!nome) return showToast('Nome não pode ficar vazio!');
+    let erros: string[] = [];
+    if (nome !== currentUser?.nome) {
+        const { error } = await supabase.from('usuarios').update({ nome }).eq('id', currentUser!.id);
+        if (error) erros.push('nome');
+    }
+    if (senha) {
+        if (senha.length < 6) return showToast('Senha deve ter no mínimo 6 caracteres!');
+        const { error } = await supabase.auth.updateUser({ password: senha });
+        if (error) erros.push('senha');
+    }
+    if (nome === currentUser?.nome && !senha) {
+        fecharPerfil();
+        return showToast('Nenhuma alteração.');
+    }
+    if (erros.length) return showToast('Erro ao salvar: ' + erros.join(' e ') + '.');
+    if (currentUser) currentUser.nome = nome;
+    (document.getElementById('perfilNome') as HTMLElement).textContent = nome;
+    showToast('Dados atualizados!');
+    fecharPerfil();
+}
+
+function setupLoginForm(): void {
+    const form = document.getElementById('loginForm') as HTMLFormElement;
+    const errorEl = document.getElementById('loginError') as HTMLElement;
+    const btn = document.getElementById('loginBtn') as HTMLButtonElement;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorEl.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'Entrando...';
+        const codigo = (document.getElementById('loginCodigo') as HTMLInputElement).value.trim();
+        const senha = (document.getElementById('loginSenha') as HTMLInputElement).value;
+        const err = await fazerLogin(codigo, senha);
+        if (err) {
+            errorEl.textContent = err;
+            errorEl.classList.remove('hidden');
+        }
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
+    });
+}
+
+// ===== CRUD USUÁRIOS (admin) =====
+let usuariosCadastrados: AuthUser[] = [];
+
+async function carregarUsuarios(): Promise<void> {
+    const { data } = await supabase.from('usuarios').select('*').order('nome');
+    usuariosCadastrados = (data || []) as AuthUser[];
+    renderizarListaUsuarios();
+}
+
+function renderizarListaUsuarios(): void {
+    const count = document.getElementById('contagemUsers') as HTMLElement;
+    if (count) count.textContent = String(usuariosCadastrados.length);
+    const container = document.getElementById('listaUsuarios') as HTMLElement;
+    container.innerHTML = usuariosCadastrados.map(u => {
+        const inativo = !u.ativo;
+        return `
+        <li class="flex justify-between items-center p-3 bg-white/5 border border-white/5 rounded-xl text-[10px] group ${inativo ? 'opacity-50' : ''}">
+            <div class="flex flex-col min-w-0">
+                <span class="text-rose-400 font-bold">${u.codigo}</span>
+                <span class="uppercase text-white font-medium truncate">${u.nome}</span>
+                <div class="flex gap-2 text-[8px]">
+                    <span class="${u.funcao === 'admin' ? 'text-rose-500' : 'text-blue-400'} font-bold">${u.funcao === 'admin' ? 'Admin' : 'Usuário'}</span>
+                    ${inativo ? '<span class="text-red-400">Inativo</span>' : ''}
+                </div>
+            </div>
+            ${u.id !== currentUser?.id ? `
+            <div class="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                <button onclick="editarUsuario('${u.id}')" class="btn-edit-min" title="Editar">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                </button>
+                <button onclick="alternarAtivoUsuario('${u.id}')" class="text-slate-500 dark:text-slate-400 hover:text-${inativo ? 'green' : 'red'}-400 transition-colors" title="${inativo ? 'Reativar' : 'Desativar'}">${inativo ? '↻' : '✕'}</button>
+                <button onclick="deletarUsuario('${u.id}')" class="text-slate-500 dark:text-slate-400 hover:text-red-400 transition-colors" title="Excluir permanentemente">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+            </div>` : `
+            <span class="text-[9px] text-rose-400 font-bold shrink-0">Você</span>`}
+        </li>`;
+    }).join('');
+}
+
+async function cadastrarUsuario(): Promise<void> {
+    const editId = (document.getElementById('editUserId') as HTMLInputElement).value;
+    let email = (document.getElementById('userEmail') as HTMLInputElement).value.trim().toLowerCase();
+    const nome = (document.getElementById('userNome') as HTMLInputElement).value.trim().toUpperCase();
+    const senha = (document.getElementById('userSenha') as HTMLInputElement).value;
+    const funcao = (document.getElementById('userFuncao') as HTMLSelectElement).value;
+
+    if (!email || !nome) return showToast('Usuário e Nome são obrigatórios!');
+    if (!email.includes('@')) email += '@usuario.ocorrencias';
+
+    if (editId) {
+        const { error } = await supabase.from('usuarios').update({ nome, funcao }).eq('id', editId);
+        if (error) return showToast('Erro ao atualizar.');
+        showToast('Usuário atualizado!');
+    } else {
+        if (!senha) return showToast('Senha é obrigatória!');
+        if (senha.length < 6) return showToast('Senha deve ter no mínimo 6 caracteres!');
+        const { data: { session: adminSession } } = await supabase.auth.getSession();
+        const { error: signUpError } = await supabase.auth.signUp({
+            email,
+            password: senha,
+            options: { data: { nome, funcao } }
+        });
+        if (signUpError) {
+            if (signUpError.message.includes('already exists')) return showToast('Email já cadastrado!');
+            if (signUpError.message.includes('Password should be at least')) return showToast('Senha muito curta! Mínimo de 6 caracteres exigido pelo sistema.');
+            return showToast('Erro: ' + signUpError.message);
+        }
+        if (adminSession) {
+            await supabase.auth.setSession({ access_token: adminSession.access_token, refresh_token: adminSession.refresh_token });
+        }
+        showToast('Usuário cadastrado!');
+    }
+
+    limparFormularioUser();
+    await carregarUsuarios();
+}
+
+async function alternarAtivoUsuario(id: string): Promise<void> {
+    const u = usuariosCadastrados.find(item => item.id === id);
+    if (!u) return;
+    const { error } = await supabase.from('usuarios').update({ ativo: !u.ativo }).eq('id', id);
+    if (error) return showToast('Erro ao alterar.');
+    showToast(u.ativo ? 'Usuário desativado!' : 'Usuário reativado!');
+    await carregarUsuarios();
+}
+
+async function deletarUsuario(id: string): Promise<void> {
+    const u = usuariosCadastrados.find(item => item.id === id);
+    if (!u) return;
+    if (u.id === currentUser?.id) return showToast('Você não pode excluir a si mesmo!');
+
+    const overlay = document.getElementById('deleteModalOverlay') as HTMLElement;
+    const icon = document.getElementById('deleteModalIcon') as HTMLElement;
+    icon.textContent = '🗑️';
+    icon.className = 'w-16 h-16 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 text-2xl';
+    (document.getElementById('deleteModalTitle') as HTMLElement).textContent = 'Excluir usuário?';
+    (document.getElementById('deleteModalMsg') as HTMLElement).textContent = `Tem certeza que deseja excluir permanentemente "${u.codigo} - ${u.nome}"? Ele será removido do sistema de login.`;
+    overlay.style.display = 'block';
+
+    const btn = document.getElementById('confirmDeleteBtn') as HTMLButtonElement;
+    btn.onclick = async () => {
+        btn.onclick = null;
+        const { error } = await supabase.rpc('deletar_usuario', { p_user_id: id });
+        if (error) {
+            icon.textContent = '⚠️';
+            icon.className = 'w-16 h-16 bg-amber-50 dark:bg-amber-900/30 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-6 text-2xl';
+            (document.getElementById('deleteModalTitle') as HTMLElement).textContent = 'Erro';
+            (document.getElementById('deleteModalMsg') as HTMLElement).textContent = error.message;
+            return;
+        }
+        closeDeleteModal();
+        showToast('Usuário excluído permanentemente!');
+        await carregarUsuarios();
+    };
+}
+
+function editarUsuario(id: string): void {
+    const u = usuariosCadastrados.find(item => item.id === id);
+    if (!u) return;
+    const dr = document.getElementById('adminDrawer') as HTMLElement;
+    if (!dr.classList.contains('open')) toggleDrawer();
+    (document.getElementById('editUserId') as HTMLInputElement).value = u.id;
+    (document.getElementById('userEmail') as HTMLInputElement).value = u.codigo;
+    (document.getElementById('userNome') as HTMLInputElement).value = u.nome;
+    (document.getElementById('userSenha') as HTMLInputElement).value = '';
+    (document.getElementById('userSenha') as HTMLInputElement).placeholder = 'Deixe vazio para manter';
+    (document.getElementById('userFuncao') as HTMLSelectElement).value = u.funcao;
+    (document.getElementById('btnSalvarUser') as HTMLElement).textContent = 'Atualizar';
+    (document.getElementById('btnCancelarUser') as HTMLElement).classList.remove('hidden');
+    dr.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelarEdicaoUser(): void {
+    limparFormularioUser();
+}
+
+function limparFormularioUser(): void {
+    (document.getElementById('editUserId') as HTMLInputElement).value = '';
+    (document.getElementById('userEmail') as HTMLInputElement).value = '';
+    (document.getElementById('userNome') as HTMLInputElement).value = '';
+    const senhaInput = document.getElementById('userSenha') as HTMLInputElement;
+    senhaInput.value = '';
+    senhaInput.placeholder = 'Senha';
+    (document.getElementById('userFuncao') as HTMLSelectElement).value = 'user';
+    (document.getElementById('btnSalvarUser') as HTMLElement).textContent = 'Salvar Usuário';
+    (document.getElementById('btnCancelarUser') as HTMLElement).classList.add('hidden');
+}
+
 interface Separador {
     id: string;
     user: string;
@@ -69,6 +363,7 @@ let separadores: Separador[] = [];
 let ocorrencias: Ocorrencia[] = [];
 let lojas: Loja[] = [];
 let pendenciaDuplicidade: Omit<Ocorrencia, 'id' | 'created_at'> | null = null;
+let editOccId: string | null = null;
 let pendenciaDownload: (() => void) | null = null;
 let pendenciaCancelDownload: (() => void) | null = null;
 let ultimoFiltroConfirmado = { inicio: '', fim: '' };
@@ -113,8 +408,12 @@ function showToast(msg: string): void {
     const toast = document.getElementById('toast') as HTMLElement;
     const toastMsg = document.getElementById('toastMsg') as HTMLElement;
     toastMsg.textContent = msg;
+    toast.classList.remove('hiding');
     toast.style.display = 'block';
-    setTimeout(() => { toast.style.display = 'none'; }, 4000);
+    setTimeout(() => {
+        toast.classList.add('hiding');
+        setTimeout(() => { toast.style.display = 'none'; }, 250);
+    }, 3500);
 }
 
 function toggleDrawer(): void {
@@ -288,7 +587,7 @@ async function lancarOcorrencia(): Promise<void> {
     const lojaObj  = lojas.find(l => l.numero === lojaId);
     const lojaFull = lojaObj ? `${lojaId} - ${lojaObj.nome}` : lojaId;
 
-    const duplicado = ocorrencias.find(o => o.nfe === nfe && nfe !== '' && o.motivo === motivo);
+    const duplicado = !editOccId && ocorrencias.find(o => o.nfe === nfe && nfe !== '' && o.motivo === motivo && o.id !== editOccId);
 
     const payload: Omit<Ocorrencia, 'id' | 'created_at'> = {
         user: sep.user, nome: sep.nome, setor: sep.setor || 'GERAL',
@@ -306,28 +605,70 @@ async function lancarOcorrencia(): Promise<void> {
 }
 
 async function executarLancamento(dados: Omit<Ocorrencia, 'id' | 'created_at'>): Promise<void> {
-    const { error } = await supabase.from('ocorrencias').insert([dados]);
+    const { error } = editOccId
+        ? await supabase.from('ocorrencias').update(dados).eq('id', editOccId)
+        : await supabase.from('ocorrencias').insert([dados]);
     if (!error) {
-        showToast('Registrado com sucesso!');
-        (document.getElementById('ocNFe')     as HTMLInputElement).value = '';
-        (document.getElementById('ocChamado') as HTMLInputElement).value = '';
-        const eanInput = document.getElementById('ocEan') as HTMLInputElement;
-        eanInput.value = '';
-        delete eanInput.dataset.multiEan;
-        atualizarVisibilidadeLimparMultiEan();
-        (document.getElementById('ocVolume')  as HTMLInputElement).value = '';
-        (document.getElementById('ocValor')   as HTMLInputElement).value = '';
-        const inp = document.getElementById('ocSeparador') as HTMLInputElement;
-        inp.value = '';
-        inp.dataset.selectedId = '';
-        fecharDropdown();
-        const lojaInp = document.getElementById('ocLoja') as HTMLInputElement;
-        lojaInp.value = '';
-        lojaInp.dataset.selectedId = '';
-        fecharLojaDropdown();
-        inp.focus();
+        showToast(editOccId ? 'Atualizado com sucesso!' : 'Registrado com sucesso!');
+        cancelarEdicaoOcorrencia();
         await carregarDados();
-    } else showToast('Erro ao registrar.');
+    } else showToast(editOccId ? 'Erro ao atualizar: ' + error.message : 'Erro ao registrar: ' + error.message);
+}
+
+function limparFormularioOcorrencia(): void {
+    (document.getElementById('ocNFe')     as HTMLInputElement).value = '';
+    (document.getElementById('ocChamado') as HTMLInputElement).value = '';
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    eanInput.value = '';
+    eanInput.removeAttribute('data-multi-ean');
+    atualizarVisibilidadeLimparMultiEan();
+    (document.getElementById('ocVolume')  as HTMLInputElement).value = '';
+    (document.getElementById('ocValor')   as HTMLInputElement).value = '';
+    const inp = document.getElementById('ocSeparador') as HTMLInputElement;
+    inp.value = '';
+    inp.dataset.selectedId = '';
+    fecharDropdown();
+    const lojaInp = document.getElementById('ocLoja') as HTMLInputElement;
+    lojaInp.value = '';
+    lojaInp.dataset.selectedId = '';
+    fecharLojaDropdown();
+    (document.getElementById('ocMotivo') as HTMLSelectElement).value = '';
+    (document.getElementById('ocData') as HTMLInputElement).value = '';
+}
+
+function editarOcorrencia(id: string): void {
+    const o = ocorrencias.find(item => item.id === id);
+    if (!o) return;
+    editOccId = o.id;
+    (document.getElementById('btnRegistrar') as HTMLElement).textContent = 'Atualizar Ocorrência';
+    (document.getElementById('btnCancelarEditOcc') as HTMLElement).classList.remove('hidden');
+
+    const sep = separadores.find(s => s.user === o.user);
+    const inp = document.getElementById('ocSeparador') as HTMLInputElement;
+    inp.value = sep ? `${sep.user} - ${sep.nome}` : `${o.user} - ${o.nome}`;
+    inp.dataset.selectedId = sep?.id || '';
+    (document.getElementById('ocMotivo') as HTMLSelectElement).value = o.motivo;
+    const lojaInp = document.getElementById('ocLoja') as HTMLInputElement;
+    lojaInp.value = o.loja;
+    lojaInp.dataset.selectedId = o.loja.split(' - ')[0];
+    (document.getElementById('ocNFe') as HTMLInputElement).value = o.nfe || '';
+    (document.getElementById('ocChamado') as HTMLInputElement).value = o.chamado || '';
+    const eanInput = document.getElementById('ocEan') as HTMLInputElement;
+    eanInput.value = o.ean || '';
+    eanInput.removeAttribute('data-multi-ean');
+    (document.getElementById('ocVolume') as HTMLInputElement).value = o.volume != null ? String(o.volume) : '';
+    (document.getElementById('ocValor') as HTMLInputElement).value = o.valor != null ? String(o.valor) : '';
+    (document.getElementById('ocData') as HTMLInputElement).value = o.data;
+
+    document.getElementById('formOcorrencia')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    inp.focus();
+}
+
+function cancelarEdicaoOcorrencia(): void {
+    editOccId = null;
+    (document.getElementById('btnRegistrar') as HTMLElement).textContent = 'Registrar Ocorrência';
+    (document.getElementById('btnCancelarEditOcc') as HTMLElement).classList.add('hidden');
+    limparFormularioOcorrencia();
 }
 
 function fecharModal(conf: boolean): void {
@@ -445,7 +786,16 @@ function render(): void {
             </td>
             <td class="p-4 text-center"><span class="status-pill ${o.motivo.toLowerCase().replace(/s$/,'')}">${o.motivo}</span></td>
             <td class="p-4"><span class="text-blue-600 font-bold uppercase text-[10px]">${o.loja}</span></td>
-            <td class="p-4 text-center"><button onclick="removerItem('oc', '${o.id}')" class="text-slate-300 dark:text-slate-500 hover:text-red-500 transition-colors"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></td>
+            <td class="p-4 text-center">
+                <div class="flex items-center justify-center gap-1">
+                    <button onclick="editarOcorrencia('${o.id}')" class="text-slate-300 dark:text-slate-500 hover:text-blue-500 transition-colors" title="Editar">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    </button>
+                    <button onclick="removerItem('oc', '${o.id}')" class="text-slate-300 dark:text-slate-500 hover:text-red-500 transition-colors" title="Excluir">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </td>
         </tr>`).join('');
 
     const rankS: Record<string, number> = {};
@@ -607,10 +957,10 @@ function renderCharts(filtradas: Ocorrencia[]): void {
                 meta.data.forEach((bar, idx) => {
                     const val = dataset.data[idx] as number;
                     if (val === 0) return;
-                    ctx.fillStyle = textColor;
+                    ctx.fillStyle = '#fff';
                     ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    ctx.fillText(String(val), (bar as BarElement).x, (bar as BarElement).y - 4);
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(String(val), (bar as BarElement).x, (bar as BarElement).y + 10);
                 });
             }
         });
@@ -816,9 +1166,6 @@ function exportarRankings(): void {
 
 function exportarAbaAtiva(): void {
     const filtradas = ocorrenciasFiltradas();
-    const abaAtiva = document.getElementById('tabOcorrencias')?.classList.contains('bg-blue-600') ? 'ocorrencias'
-        : document.getElementById('tabValor')?.classList.contains('bg-blue-600') ? 'valor'
-        : 'chamados';
 
     confirmarDownload(`Deseja baixar a aba "${abaAtiva === 'ocorrencias' ? 'Ranking de Ocorrências' : abaAtiva === 'valor' ? 'Ranking por Valor' : 'Valor por Chamado'}"?`, () => {
         if (abaAtiva === 'ocorrencias') {
@@ -1149,7 +1496,7 @@ function configurarAutoPrecoEan(): void {
 
     eanInput.addEventListener('input', () => {
         if (eanInput.dataset.multiEan) {
-            delete eanInput.dataset.multiEan;
+            eanInput.removeAttribute('data-multi-ean');
             atualizarVisibilidadeLimparMultiEan();
         }
         recalcularValor();
@@ -1401,6 +1748,15 @@ function toggleLojas(): void {
     chevron.textContent = opening ? '▼' : '▶';
 }
 
+function toggleUsers(): void {
+    const body = document.getElementById('usersBody') as HTMLElement;
+    const chevron = document.getElementById('usersChevron') as HTMLElement;
+    if (!body || !chevron) return;
+    const opening = !body.classList.contains('open');
+    body.classList.toggle('open');
+    chevron.textContent = opening ? '▼' : '▶';
+}
+
 function filtrarLojasSidebar(): void {
     const termo = (document.getElementById('buscaLojasSidebar') as HTMLInputElement).value.toLowerCase();
     document.querySelectorAll<HTMLElement>('#listaLojasSidebar li').forEach(item => {
@@ -1446,6 +1802,17 @@ function aplicarModoNoturno(): void {
 }
 
 async function init(): Promise<void> {
+    setupLoginForm();
+
+    const sessionOk = await carregarPerfil();
+    if (sessionOk) {
+        showApp();
+        atualizarVisibilidadeAdmin();
+        if (currentUser?.funcao === 'admin') await carregarUsuarios();
+    } else {
+        showLogin();
+    }
+
     const hoje = new Date().toISOString().split('T')[0];
     const dataInicio    = document.getElementById('rankDataInicio') as HTMLInputElement | null;
     const dataFim       = document.getElementById('rankDataFim')    as HTMLInputElement | null;
@@ -1496,7 +1863,7 @@ function toggleFullscreen(elementId: string): void {
     el.classList.toggle('fs-open');
     updateFsIcons();
     requestAnimationFrame(() => {
-        const m: Record<string, Chart | null> = { fsLojas: chartLojas, fsMotivos: chartMotivos, fsSeparadores: chartSeparadores };
+        const m: Record<string, Chart | null> = { fsLojas: chartLojas, fsMotivos: chartMotivos, fsSeparadores: chartSeparadores, fsValorSeparadores: chartValorSeparadores };
         m[elementId]?.resize();
     });
 }
@@ -1527,6 +1894,7 @@ function toggleGraficos(): void {
 }
 
 function alternarAbaRanking(aba: 'ocorrencias' | 'valor' | 'chamados'): void {
+    abaAtiva = aba;
     const tabOcorr = document.getElementById('tabOcorrencias') as HTMLElement;
     const tabValor = document.getElementById('tabValor') as HTMLElement;
     const tabChamados = document.getElementById('tabChamados') as HTMLElement;
@@ -1549,7 +1917,7 @@ function aplicarFiltroData(): void {
     const fim = (document.getElementById('rankDataFim') as HTMLInputElement).value;
     if (inicio && fim) {
         const dias = Math.ceil((new Date(fim).getTime() - new Date(inicio).getTime()) / (1000 * 60 * 60 * 24));
-        if (dias > 60) {
+        if (!isNaN(dias) && dias > 60) {
             confirmarDownload(
                 'O período selecionado tem mais de 2 meses. Carregar e exportar muitos dados repetidamente pode consumir todo o plano gratuito do banco. Deseja continuar?',
                 () => {
@@ -1586,6 +1954,7 @@ if (document.readyState === 'loading') {
 (window as Window & typeof globalThis & Record<string, unknown>).toggleModoNoturno   = toggleModoNoturno;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleSidebar      = toggleSidebar;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleColaboradores = toggleColaboradores;
+(window as Window & typeof globalThis & Record<string, unknown>).toggleUsers        = toggleUsers;
 (window as Window & typeof globalThis & Record<string, unknown>).toggleLojas        = toggleLojas;
 (window as Window & typeof globalThis & Record<string, unknown>).filtrarLojasSidebar = filtrarLojasSidebar;
 (window as Window & typeof globalThis & Record<string, unknown>).exportarLojas       = exportarLojas;
@@ -1626,4 +1995,15 @@ if (document.readyState === 'loading') {
 (window as Window & typeof globalThis & Record<string, unknown>).copiarMultiEan        = copiarMultiEan;
 (window as Window & typeof globalThis & Record<string, unknown>).aplicarFiltroData    = aplicarFiltroData;
 (window as Window & typeof globalThis & Record<string, unknown>).limparMultiEan      = limparMultiEan;
+(window as Window & typeof globalThis & Record<string, unknown>).fazerLogout         = fazerLogout;
+(window as Window & typeof globalThis & Record<string, unknown>).abrirPerfil         = abrirPerfil;
+(window as Window & typeof globalThis & Record<string, unknown>).fecharPerfil         = fecharPerfil;
+(window as Window & typeof globalThis & Record<string, unknown>).salvarPerfil         = salvarPerfil;
+(window as Window & typeof globalThis & Record<string, unknown>).cadastrarUsuario    = cadastrarUsuario;
+(window as Window & typeof globalThis & Record<string, unknown>).editarUsuario      = editarUsuario;
+(window as Window & typeof globalThis & Record<string, unknown>).cancelarEdicaoUser  = cancelarEdicaoUser;
+(window as Window & typeof globalThis & Record<string, unknown>).alternarAtivoUsuario = alternarAtivoUsuario;
+(window as Window & typeof globalThis & Record<string, unknown>).deletarUsuario     = deletarUsuario;
+(window as Window & typeof globalThis & Record<string, unknown>).editarOcorrencia  = editarOcorrencia;
+(window as Window & typeof globalThis & Record<string, unknown>).cancelarEdicaoOcorrencia = cancelarEdicaoOcorrencia;
 

@@ -17,8 +17,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <style>.sidebar-section-body{max-height:0;opacity:0;overflow:hidden;display:flex;flex-direction:column}</style>
-
     <script type="module" src="/src/main.ts"></script>
     <script>
     if ('serviceWorker' in navigator) {
@@ -27,6 +25,34 @@
     </script>
 </head>
 <body>
+
+<!-- ===== TELA DE LOGIN ===== -->
+<div id="loginScreen">
+    <div class="login-container">
+        <div class="login-card">
+            <img src="/logo.png" alt="Logo" class="login-logo">
+            <h2 class="login-title">Registro de Ocorrências</h2>
+            <p class="login-subtitle">Faça login para continuar</p>
+
+            <form id="loginForm" class="login-form">
+                <div class="login-field">
+                    <label for="loginCodigo">Código</label>
+                    <input type="text" id="loginCodigo" placeholder="Ex: 3375" autocomplete="off" required>
+                </div>
+                <div class="login-field">
+                    <label for="loginSenha">Senha</label>
+                    <input type="password" id="loginSenha" placeholder="••••••••" autocomplete="off" required>
+                </div>
+                <p id="loginError" class="login-error hidden"></p>
+                <button type="submit" id="loginBtn" class="login-btn">Entrar</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===== CONTEÚDO PRINCIPAL (protegido por login) ===== -->
+<div id="appContent">
+
 <script>document.body.classList.add('sidebar-hidden');</script>
 
     <div id="toast">
@@ -52,9 +78,9 @@
     <div id="deleteModalOverlay">
         <div class="flex items-center justify-center min-h-screen p-4">
             <div class="bg-white dark:bg-slate-800 w-full max-w-sm rounded-3xl shadow-2xl p-8 border border-slate-100 dark:border-slate-700 text-center">
-                <div class="w-16 h-16 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 text-2xl">🗑️</div>
-                <h3 class="text-slate-900 dark:text-slate-100 font-bold text-xl mb-2">Confirmar exclusão?</h3>
-                <p class="text-slate-400 dark:text-slate-300 text-sm mb-8">Esta ação é permanente e não poderá ser desfeita após a confirmação.</p>
+                <div id="deleteModalIcon" class="w-16 h-16 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 text-2xl">🗑️</div>
+                <h3 id="deleteModalTitle" class="text-slate-900 dark:text-slate-100 font-bold text-xl mb-2">Confirmar exclusão?</h3>
+                <p id="deleteModalMsg" class="text-slate-400 dark:text-slate-300 text-sm mb-8">Esta ação é permanente e não poderá ser desfeita após a confirmação.</p>
                 <div class="flex gap-3">
                     <button onclick="closeDeleteModal()" class="flex-1 bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 font-bold py-4 rounded-2xl text-[10px] uppercase tracking-widest transition-all">Manter</button>
                     <button id="confirmDeleteBtn" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-4 rounded-2xl text-[10px] uppercase tracking-widest transition-all">Excluir</button>
@@ -89,6 +115,25 @@
             <button onclick="toggleDrawer()" class="text-slate-400 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-3xl transition-colors">&times;</button>
         </div>
         <div class="space-y-6">
+            <!-- ===== CADASTRO DE USUÁRIOS (admin only) ===== -->
+            <section id="adminUserDrawerSection" class="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-200 dark:border-slate-600 hidden">
+                <h3 class="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-widest mb-4">Cadastro de Usuários</h3>
+                <div class="space-y-3">
+                    <input type="hidden" id="editUserId">
+                    <input type="text" id="userEmail" placeholder="Usuário (ex: 3375)" class="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2.5 rounded-lg text-xs outline-none focus:border-rose-500 dark:text-slate-200">
+                    <input type="text" id="userNome" placeholder="Nome completo" class="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2.5 rounded-lg text-xs outline-none focus:border-rose-500 dark:text-slate-200">
+                    <input type="password" id="userSenha" placeholder="Senha" class="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2.5 rounded-lg text-xs outline-none focus:border-rose-500 dark:text-slate-200">
+                    <select id="userFuncao" class="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2.5 rounded-lg text-xs outline-none focus:border-rose-500 dark:text-slate-200">
+                        <option value="user">Usuário</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                    <div class="flex gap-2">
+                        <button id="btnSalvarUser" onclick="cadastrarUsuario()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 rounded-lg text-[10px] uppercase shadow-md transition-all">Salvar Usuário</button>
+                        <button id="btnCancelarUser" onclick="cancelarEdicaoUser()" class="hidden flex-1 bg-slate-300 dark:bg-slate-600 hover:bg-slate-400 dark:hover:bg-slate-500 text-slate-700 dark:text-slate-200 font-bold py-3 rounded-lg text-[10px] uppercase transition-all">Cancelar</button>
+                    </div>
+                </div>
+            </section>
+
             <section class="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-200 dark:border-slate-600">
                 <h3 id="tituloSep" class="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-4">Cadastro de Equipe</h3>
                 <div class="space-y-3">
@@ -108,7 +153,6 @@
                     <input type="text" id="lojaNome" placeholder="Nome da Loja" class="w-full bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-2.5 rounded-lg text-xs outline-none focus:border-blue-500 dark:text-slate-200">
                     <button id="btnSalvarLoja" onclick="cadastrarLoja()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg text-[10px] uppercase shadow-md transition-all">Salvar Loja</button>
                 </div>
-
             </section>
 
         </div>
@@ -121,6 +165,21 @@
         </div>
 
         <div class="flex flex-col flex-1 overflow-y-auto custom-scroll">
+            <!-- ===== USUÁRIOS DO SISTEMA (admin only, lista) ===== -->
+            <div id="adminUserSection" class="flex flex-col shrink-0 mb-4 hidden">
+                <div class="flex justify-between items-center mb-4 shrink-0">
+                    <button onclick="toggleUsers()" class="flex items-center gap-1.5 text-[10px] font-bold text-rose-400 hover:text-rose-300 uppercase tracking-widest transition-colors">
+                        <span id="usersChevron">▶</span> Usuários do Sistema
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <span id="contagemUsers" class="text-[9px] bg-rose-500 px-2 py-0.5 rounded-full text-white">0</span>
+                    </div>
+                </div>
+                <div id="usersBody" class="sidebar-section-body">
+                    <div id="listaUsuarios" class="space-y-2 overflow-y-auto custom-scroll pr-2"></div>
+                </div>
+            </div>
+
             <div class="flex flex-col shrink-0 mb-4">
                 <div class="flex justify-between items-center mb-4 shrink-0">
                     <button onclick="toggleColaboradores()" class="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 hover:text-white uppercase tracking-widest transition-colors">
@@ -194,6 +253,11 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </button>
+                <button id="btnLogout" onclick="abrirPerfil()" class="text-slate-400 hover:text-blue-400 transition-colors p-2 rounded-lg hover:bg-white/10" title="Meu Perfil">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                    </svg>
+                </button>
             </div>
         </div>
         <div class="px-10 grid grid-cols-12 gap-6">
@@ -241,7 +305,10 @@
                         </div>
                     </div>
                     <input type="date" id="ocData" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-3 rounded-xl text-sm outline-none text-slate-500 dark:text-slate-300">
-                    <button id="btnRegistrar" onclick="lancarOcorrencia()" class="w-full bg-blue-600 hover:bg-blue-700 py-4 rounded-xl font-bold text-white shadow-lg uppercase text-xs transition-all">Registrar Ocorrência</button>
+                    <div class="flex gap-2">
+                        <button id="btnRegistrar" onclick="lancarOcorrencia()" class="flex-1 bg-blue-600 hover:bg-blue-700 py-4 rounded-xl font-bold text-white shadow-lg uppercase text-xs transition-all">Registrar Ocorrência</button>
+                        <button id="btnCancelarEditOcc" onclick="cancelarEdicaoOcorrencia()" class="hidden flex-1 bg-slate-200 dark:bg-slate-600 hover:bg-slate-300 dark:hover:bg-slate-500 py-4 rounded-xl font-bold text-slate-700 dark:text-slate-200 uppercase text-xs transition-all">Cancelar</button>
+                    </div>
                 </div>
             </section>
 
@@ -422,6 +489,37 @@
             </div>
         </div>
     </div>
+
+    <!-- ===== MODAL PERFIL DO USUÁRIO ===== -->
+    <div id="perfilModalOverlay">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white dark:bg-slate-800 w-full max-w-sm rounded-3xl shadow-2xl p-8 border border-slate-100 dark:border-slate-700 text-center">
+                <div class="w-16 h-16 bg-blue-50 dark:bg-blue-900/30 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold" id="perfilAvatar">U</div>
+                <h3 class="text-slate-900 dark:text-slate-100 font-bold text-lg mb-1" id="perfilNome">Nome</h3>
+                <p class="text-slate-400 dark:text-slate-500 text-xs mb-6" id="perfilEmail">usuario</p>
+                <div class="space-y-4 text-left">
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1">Nome completo</label>
+                        <input type="text" id="perfilNomeInput" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-3 rounded-xl text-sm outline-none text-slate-700 dark:text-slate-200 focus:ring-2 ring-blue-500/20">
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1">Nova senha <span class="text-slate-300 dark:text-slate-600 font-normal normal-case">(deixe vazio para manter)</span></label>
+                        <input type="password" id="perfilSenhaInput" placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 p-3 rounded-xl text-sm outline-none text-slate-700 dark:text-slate-200 focus:ring-2 ring-blue-500/20">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-2 mt-6">
+                    <button onclick="salvarPerfil()" class="w-full bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-[10px] uppercase transition-all">Salvar</button>
+                    <button onclick="fazerLogout()" class="w-full bg-red-50 dark:bg-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/50 text-red-500 dark:text-red-400 font-bold py-3 rounded-xl text-[10px] uppercase transition-all flex items-center justify-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        Sair da conta
+                    </button>
+                    <button onclick="fecharPerfil()" class="w-full bg-slate-50 dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-500 dark:text-slate-300 font-bold py-3 rounded-xl text-[10px] uppercase transition-all">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /appContent -->
 
 </body>
 </html>
