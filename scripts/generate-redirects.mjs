@@ -36,8 +36,24 @@ const redirects = `/login /login/index.html 200
 /login/* /login/index.html 200
 /dashboard /dashboard/index.html 200
 /dashboard/* /dashboard/index.html 200
-/ /login/ 302
+/ /login/ 301
 `;
 
 writeFileSync(resolve(distDir, '_redirects'), redirects);
+writeFileSync(
+  resolve(distDir, 'index.html'),
+  `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=/login/" />
+    <script>window.location.replace('/login/');</script>
+    <title>Registro de Ocorrências</title>
+  </head>
+  <body>
+    <a href="/login/">Entrar no Registro de Ocorrências</a>
+  </body>
+</html>
+`,
+);
 console.log('\n✓ _redirects gerado em dist/_redirects');
