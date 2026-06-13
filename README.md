@@ -57,6 +57,17 @@ Build command: pnpm build
 Build output directory: dist
 ```
 
+Também cadastre as variáveis em **Settings → Environment variables** no Cloudflare Pages:
+
+```txt
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-anon-aqui
+VITE_DASHBOARD_URL=/dashboard/
+VITE_LOGIN_URL=/login/
+```
+
+Depois de salvar as variáveis, faça um novo deploy. Como o Vite injeta essas variáveis durante o build, um deploy antigo continuará sem as chaves.
+
 Depois do deploy, as URLs ficam assim:
 
 ```txt

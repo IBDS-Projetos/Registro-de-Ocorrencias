@@ -13,9 +13,9 @@ if (!supabaseUrl || !supabaseKey) {
         <div style="background:#1e293b;border:1px solid #334155;border-radius:8px;padding:1.2rem;max-width:520px;width:100%">
             <p style="color:#f87171;margin:0 0 .8rem;font-size:.95rem">Faltando: <strong>${missing.join(', ')}</strong></p>
             <ol style="color:#cbd5e1;font-size:.88rem;line-height:1.8;margin:0;padding-left:1.2rem">
-                <li>O arquivo <code style="background:#0f172a;padding:1px 5px;border-radius:3px">.env</code> deve existir na raiz do projeto</li>
+                <li>No desenvolvimento local, o arquivo <code style="background:#0f172a;padding:1px 5px;border-radius:3px">.env</code> deve existir na raiz do projeto</li>
                 <li>Conteúdo esperado:<br><pre style="background:#0f172a;padding:.6rem;border-radius:4px;margin:.4rem 0 0;font-size:.82rem">VITE_SUPABASE_URL=https://xxx.supabase.co\nVITE_SUPABASE_ANON_KEY=eyJhbGci...</pre></li>
-                <li>Após salvar o <code style="background:#0f172a;padding:1px 5px;border-radius:3px">.env</code>, reinicie o servidor com <code style="background:#0f172a;padding:1px 5px;border-radius:3px">pnpm dev:login</code> ou <code style="background:#0f172a;padding:1px 5px;border-radius:3px">pnpm dev:dashboard</code></li>
+                <li>No Cloudflare Pages, cadastre essas variáveis em <strong>Settings → Environment variables</strong> e faça um novo deploy</li>
             </ol>
         </div>
     </div>`;
