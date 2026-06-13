@@ -1,0 +1,11 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+allowBuilds:
+  esbuild: true
+
+catalog:
+  vite: ^5.4.21
+  '@tailwindcss/vite': ^4.3.0
+  tailwindcss: ^4.3.0
