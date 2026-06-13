@@ -5,7 +5,8 @@
   "scripts": {
     "dev:login": "pnpm --filter @workspace/login run dev",
     "dev:dashboard": "pnpm --filter @workspace/dashboard run dev",
-    "build": "pnpm --filter @workspace/login run build && pnpm --filter @workspace/dashboard run build",
+    "build": "node scripts/generate-redirects.mjs",
+    "build:apps": "pnpm --filter @workspace/login run build && pnpm --filter @workspace/dashboard run build",
     "build:cloudflare": "node scripts/generate-redirects.mjs",
     "preview:login": "pnpm --filter @workspace/login run preview",
     "preview:dashboard": "pnpm --filter @workspace/dashboard run preview"

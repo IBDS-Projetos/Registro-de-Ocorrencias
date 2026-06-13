@@ -45,9 +45,24 @@ Abra `http://localhost:5173` para o login e `http://localhost:5175` para o dashb
 pnpm build
 ```
 
-Os arquivos de produção ficam em:
-- `dist/login/` — tela de login
-- `dist/dashboard/` — dashboard
+Esse comando gera um único diretório `dist/` pronto para o Cloudflare Pages:
+- `dist/login/` — tela de login em `/login`
+- `dist/dashboard/` — dashboard em `/dashboard`
+- `dist/_redirects` — regras para abrir `/login`, `/dashboard` e redirecionar `/` para `/login/`
+
+No Cloudflare Pages, configure:
+
+```txt
+Build command: pnpm build
+Build output directory: dist
+```
+
+Depois do deploy, as URLs ficam assim:
+
+```txt
+https://registro-de-ocorrencias.pages.dev/login
+https://registro-de-ocorrencias.pages.dev/dashboard
+```
 
 ## Deploy com Nginx (exemplo)
 
