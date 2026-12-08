@@ -60,9 +60,11 @@ export async function cadastrarUsuario(): Promise<void> {
         // e só um admin logado consegue criar contas
         const { error } = await supabase.functions.invoke('criar-usuario', { body: { email: emailDoCodigo(codigo), nome, senha, funcao } });
         if (error) {
-            const resp = (error as { context?: Response }).context;
-            if (resp?.status === 404) return showToast('Erro: a função criar-usuario ainda não foi publicada no Supabase.');
-            const msg = await resp?.json().then((j: { erro?: string }) => j.erro).catch(() => '') || error.message;
+            // erro HTTP traz a Response em context; falha de rede/CORS (função ausente no preflight) traz outro erro
+            const resp = (error as { context?: unknown }).context;
+            if (!(resp instanceof Response)) return showToast('Erro: a função criar-usuario não respondeu. Confira se ela foi publicada no Supabase.');
+            if (resp.status === 404) return showToast('Erro: a função criar-usuario ainda não foi publicada no Supabase.');
+            const msg = await resp.json().then((j: { erro?: string }) => j.erro).catch(() => '') || error.message;
             return showToast('Erro: ' + msg);
         }
         showToast('Usuário cadastrado!');

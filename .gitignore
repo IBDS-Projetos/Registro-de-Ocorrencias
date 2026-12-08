@@ -31,3 +31,6 @@ Thumbs.db
 
 # Configuração local do Claude
 .claude/
+
+# Arquivos locais da CLI do Supabase
+supabase/.temp/
