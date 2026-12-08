@@ -56,19 +56,42 @@ Este script cria:
 - Função `public.is_admin()` (security definer) para RLS
 - Função `public.deletar_usuario()` para exclusão de usuários
 - Políticas RLS em todas as tabelas
-- Admin padrão: `admin@usuario.ocorrencias` / senha: `admin`
+- Admin padrão: `admin@usuario.ocorrencias` / senha: `admin` (**troque essa senha no primeiro acesso**: é o primeiro chute de qualquer ataque)
+
+## Segurança
+
+Feito uma vez, nesta ordem:
+
+1. **Rode `supabase/seguranca.sql`** no SQL Editor. Ele impede que um usuário comum se promova a admin ou se reative pela API, e mostra uma auditoria das regras (RLS) para revisar.
+2. **Publique a função de cadastro**, que cria usuários pelo servidor e só aceita admin:
+   ```bash
+   npx supabase login
+   npx supabase functions deploy criar-usuario --project-ref <id-do-projeto>
+   ```
+3. **Desligue o cadastro público** em Authentication → Sign In / Providers → *Allow new users to sign up*. Com ele ligado, qualquer pessoa com a URL do site cria uma conta e entra.
+4. Em Authentication → Rate Limits, confira o limite de tentativas de login; em Attack Protection, ligue o CAPTCHA (Turnstile, da Cloudflare) e a senha mínima de 8 caracteres.
+
+O site já traz: escape de todo texto vindo do banco, CSP e cabeçalhos de segurança (`public/_headers`, aplicados pelo Cloudflare Pages), espera crescente após 5 senhas erradas no login e senha mínima de 8 caracteres com letras e números.
 
 ## Estrutura do projeto
 
 ```
 ocorrencias/
-├── index.html              # Estrutura HTML do app
-├── public/
-│   ├── manifest.json       # PWA manifest
-│   └── service-worker.js   # Service Worker (PWA)
+├── index.html              # Só o <head>; as telas são montadas pelo src/main.ts
+├── public/                 # Ícones e site.webmanifest
 ├── src/
-│   ├── main.ts             # Toda a lógica TypeScript
-│   └── styles.css          # CSS customizado + Tailwind
+│   ├── main.ts             # Monta as telas e inicia o app
+│   ├── roteador.ts         # Endereços (/login, /lancamento, /analise...) sem #
+│   ├── styles.css          # CSS customizado + Tailwind
+│   ├── lib/                # Supabase, estado, tipos, dados, motivos, planilhas, utilidades de tela
+│   ├── layout/             # Casca do app, menu lateral, modais, menu da conta, tema
+│   └── paginas/            # Uma pasta por página: <nome>.html + <nome>.ts
+│       ├── login/          # /login
+│       ├── lancamento/     # /lancamento (com o ranking)
+│       ├── analise/        # /analise
+│       ├── registros/      # /registros
+│       ├── cadastros/      # /cadastros
+│       └── ajustes/        # /ajustes
 ├── sql_login_rls.sql       # Script completo do banco + RLS
 ├── vite.config.ts
 ├── tsconfig.json

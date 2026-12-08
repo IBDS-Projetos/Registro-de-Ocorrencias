@@ -1,0 +1,119 @@
+<!-- Página /lancamento: formulário e ranking -->
+<section id="secLancamento" data-pagina="lancamento" class="card col-span-12 h-fit lg:col-span-4">
+    <div class="card-head">
+        <h2 class="card-title">Lançamento</h2>
+    </div>
+    <div id="formOcorrencia" class="space-y-4 p-5">
+        <div class="relative" id="ocSeparadorWrapper">
+            <label for="ocSeparador" class="field-label">Colaborador</label>
+            <input type="text" id="ocSeparador" placeholder="Nome ou ID" autocomplete="off" class="field">
+            <div id="ocSeparadorDropdown" class="custom-scroll absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-56 overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"></div>
+        </div>
+        <div>
+            <label for="ocMotivo" class="field-label">Motivo</label>
+            <select id="ocMotivo" class="field">
+                <option value="">Selecione</option>
+                <option value="Avaria">Avaria</option>
+                <option value="Sobras">Sobras</option>
+                <option value="Faltas">Faltas</option>
+                <option value="Não definido">Não definido</option>
+            </select>
+        </div>
+        <div class="relative" id="ocLojaWrapper">
+            <label for="ocLoja" class="field-label">Loja</label>
+            <input type="text" id="ocLoja" placeholder="Número ou nome" autocomplete="off" class="field">
+            <div id="ocLojaDropdown" class="custom-scroll absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-56 overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label for="ocNFe" class="field-label">NFe</label>
+                <input type="text" id="ocNFe" class="field">
+            </div>
+            <div>
+                <label for="ocChamado" class="field-label">Chamado</label>
+                <input type="text" id="ocChamado" class="field">
+            </div>
+        </div>
+        <div>
+            <label for="ocEan" class="field-label">EAN</label>
+            <div class="flex gap-2">
+                <input type="text" id="ocEan" autocomplete="off" class="field min-w-0 flex-1">
+                <button type="button" id="btnLimparMultiEan" onclick="limparMultiEan()" class="btn-icon is-danger hidden !h-10 !w-10 shrink-0 border border-zinc-300 dark:border-zinc-700" title="Limpar EANs" aria-label="Limpar EANs">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <button type="button" onclick="abrirModalMultiEan()" class="btn-icon !h-10 !w-10 shrink-0 border border-zinc-300 dark:border-zinc-700" title="Vários EANs" aria-label="Lançar vários EANs">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label for="ocVolume" class="field-label">Volume <span class="font-normal text-zinc-400">(un.)</span></label>
+                <input type="number" id="ocVolume" min="0" placeholder="Opcional" class="field [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+            </div>
+            <div>
+                <label for="ocValor" class="field-label">Valor <span class="font-normal text-zinc-400">(R$)</span></label>
+                <input type="number" id="ocValor" min="0" step="0.01" placeholder="0,00" class="field [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+            </div>
+        </div>
+        <div>
+            <label for="ocData" class="field-label">Data</label>
+            <input type="date" id="ocData" class="field">
+        </div>
+        <div class="flex gap-2 pt-1">
+            <button type="button" id="btnRegistrar" onclick="lancarOcorrencia()" class="btn-primary !h-11 flex-1">Registrar ocorrência</button>
+            <button type="button" id="btnCancelarEditOcc" onclick="cancelarEdicaoOcorrencia()" class="btn-secondary hidden !h-11">Cancelar</button>
+        </div>
+    </div>
+</section>
+
+<section id="secRanking" data-pagina="lancamento" class="card col-span-12 flex flex-col lg:col-span-8">
+    <div class="card-head">
+        <h2 class="card-title">Ranking</h2>
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-4" role="group" aria-label="Tipo de ranking">
+                <button type="button" id="tabOcorrencias" onclick="alternarAbaRanking('ocorrencias')" class="tab" aria-pressed="true">Ocorrências</button>
+                <button type="button" id="tabValor" onclick="alternarAbaRanking('valor')" class="tab" aria-pressed="false">Valor</button>
+                <button type="button" id="tabChamados" onclick="alternarAbaRanking('chamados')" class="tab" aria-pressed="false">Chamados</button>
+                <button type="button" id="tabProdutos" onclick="alternarAbaRanking('produtos')" class="tab" aria-pressed="false">Produtos</button>
+            </div>
+            <button type="button" onclick="exportarAbaAtiva()" class="btn-icon" title="Baixar esta aba (XLSX)" aria-label="Baixar esta aba">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            </button>
+        </div>
+    </div>
+    <!-- conteúdo absoluto: a altura do card vem do formulário ao lado, e as listas rolam por dentro -->
+    <div class="relative min-h-[36rem] flex-1 md:min-h-[28rem]">
+        <div class="absolute inset-0 p-5">
+            <div id="rankOcorrenciasContent" class="h-full">
+                <div class="grid h-full grid-cols-1 grid-rows-2 gap-6 md:grid-cols-2 md:grid-rows-1 md:gap-8">
+                    <div class="flex min-h-0 flex-col">
+                        <h3 class="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Colaboradores com mais ocorrências</h3>
+                        <div id="rankSeparadores" class="custom-scroll relative min-h-0 flex-1 overflow-y-auto pr-1"></div>
+                    </div>
+                    <div class="flex min-h-0 flex-col">
+                        <h3 class="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Lojas com mais erros</h3>
+                        <div id="rankLojas" class="custom-scroll relative min-h-0 flex-1 overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="rankValorContent" class="hidden h-full">
+                <div id="rankValor" class="custom-scroll relative h-full overflow-auto"></div>
+            </div>
+            <div id="rankChamadosContent" class="hidden h-full">
+                <div id="rankChamados" class="custom-scroll relative h-full overflow-auto"></div>
+            </div>
+            <div id="rankProdutosContent" class="hidden h-full">
+              <div class="flex h-full flex-col">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-semibold text-zinc-700 dark:text-zinc-200">Produtos (EAN) com mais ocorrências</h3>
+                    <label class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">Motivo
+                        <select id="rankProdutosMotivo" onchange="render()" class="field !h-8 !w-auto !py-0 text-sm"></select>
+                    </label>
+                </div>
+                <div id="rankProdutos" class="custom-scroll relative min-h-0 flex-1 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+        </div>
+    </div>
+</section>

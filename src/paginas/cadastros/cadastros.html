@@ -1,0 +1,120 @@
+    <!-- Página /cadastros: usuários, colaboradores e lojas -->
+    <div id="adminDrawer" data-pagina="cadastros" class="col-span-12 grid grid-cols-1 gap-5 lg:grid-cols-3" aria-label="Cadastros">
+<!-- Usuários do sistema (admin) -->
+<section class="card flex flex-col p-5 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem]">
+    <div id="adminUserDrawerSection" class="hidden">
+        <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Usuários do sistema</h3>
+        <p class="mt-0.5 mb-4 text-xs text-zinc-500 dark:text-zinc-400">Quem pode entrar e lançar ocorrências.</p>
+        <div class="space-y-3">
+            <input type="hidden" id="editUserId">
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label for="userEmail" class="field-label">Código</label>
+                    <input type="text" id="userEmail" placeholder="Ex: 3375" class="field">
+                </div>
+                <div>
+                    <label for="userFuncao" class="field-label">Perfil</label>
+                    <select id="userFuncao" class="field">
+                        <option value="user">Usuário</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label for="userNome" class="field-label">Nome completo</label>
+                <input type="text" id="userNome" class="field">
+            </div>
+            <div>
+                <label for="userSenha" class="field-label">Senha</label>
+                <input type="password" id="userSenha" placeholder="8+ caracteres, letras e números" class="field" autocomplete="new-password">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="btnSalvarUser" onclick="cadastrarUsuario()" class="btn-primary flex-1">Salvar usuário</button>
+                <button type="button" id="btnCancelarUser" onclick="cancelarEdicaoUser()" class="btn-secondary hidden flex-1">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <div id="adminUserSection" class="mt-4 hidden min-h-0 flex-1 flex-col [&:not(.hidden)]:flex">
+        <button type="button" onclick="toggleUsers()" class="flex w-full items-center gap-2 text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white">
+            <svg id="usersChevron" class="rotate-90 transition-transform" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            Ver usuários
+            <span id="contagemUsers" class="ml-auto rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+        </button>
+        <div id="usersBody" class="sidebar-section-body open min-h-0 flex-1">
+            <ul id="listaUsuarios" class="custom-scroll mt-3 max-h-80 min-h-0 flex-1 overflow-y-auto lg:max-h-none"></ul>
+        </div>
+    </div>
+</section>
+
+<!-- Colaboradores -->
+<section class="card flex flex-col p-5 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem]">
+    <h3 id="tituloSep" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Novo colaborador</h3>
+    <p class="mt-0.5 mb-4 text-xs text-zinc-500 dark:text-zinc-400">Separadores que podem receber ocorrências.</p>
+    <div class="space-y-3">
+        <input type="hidden" id="editSepId">
+        <div class="grid grid-cols-[7rem_1fr] gap-2">
+            <div>
+                <label for="sepUser" class="field-label">ID</label>
+                <input type="text" id="sepUser" class="field">
+            </div>
+            <div>
+                <label for="sepSetor" class="field-label">Setor</label>
+                <input type="text" id="sepSetor" class="field">
+            </div>
+        </div>
+        <div>
+            <label for="sepNome" class="field-label">Nome completo</label>
+            <input type="text" id="sepNome" class="field">
+        </div>
+        <button type="button" id="btnSalvarSep" onclick="cadastrarSeparador()" class="btn-primary w-full">Salvar colaborador</button>
+    </div>
+    <div class="mt-4 flex items-center gap-2">
+        <button type="button" onclick="toggleColaboradores()" class="flex flex-1 items-center gap-2 text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white">
+            <svg id="colabChevron" class="rotate-90 transition-transform" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            Ver colaboradores
+            <span id="contagemEquipe" class="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+        </button>
+        <button type="button" onclick="exportarColaboradores()" class="btn-icon" title="Baixar lista de colaboradores (XLSX)" aria-label="Baixar lista de colaboradores">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        </button>
+    </div>
+    <div id="colabBody" class="sidebar-section-body open min-h-0 flex-1">
+        <input type="search" id="buscaUser" oninput="filtrarUsuarios()" placeholder="Pesquisar colaborador" aria-label="Pesquisar colaborador" class="field mt-3 shrink-0">
+        <ul id="listaSeparadores" class="custom-scroll mt-2 max-h-80 min-h-0 flex-1 overflow-y-auto lg:max-h-none"></ul>
+    </div>
+</section>
+
+<!-- Lojas -->
+<section class="card flex flex-col p-5 lg:h-[calc(100dvh-10rem)] lg:min-h-[34rem]">
+    <h3 id="tituloLoja" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Nova loja</h3>
+    <p class="mt-0.5 mb-4 text-xs text-zinc-500 dark:text-zinc-400">Destinos das notas fiscais.</p>
+    <div class="space-y-3">
+        <input type="hidden" id="editLojaId">
+        <div class="grid grid-cols-[7rem_1fr] gap-2">
+            <div>
+                <label for="lojaNum" class="field-label">Número</label>
+                <input type="text" id="lojaNum" class="field">
+            </div>
+            <div>
+                <label for="lojaNome" class="field-label">Nome</label>
+                <input type="text" id="lojaNome" class="field">
+            </div>
+        </div>
+        <button type="button" id="btnSalvarLoja" onclick="cadastrarLoja()" class="btn-primary w-full">Salvar loja</button>
+    </div>
+    <div class="mt-4 flex items-center gap-2">
+        <button type="button" onclick="toggleLojas()" class="flex flex-1 items-center gap-2 text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white">
+            <svg id="lojasChevron" class="rotate-90 transition-transform" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            Ver lojas
+            <span id="contagemLojas" class="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+        </button>
+        <button type="button" onclick="exportarLojas()" class="btn-icon" title="Baixar lista de lojas (XLSX)" aria-label="Baixar lista de lojas">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        </button>
+    </div>
+    <div id="lojasBody" class="sidebar-section-body open min-h-0 flex-1">
+        <input type="search" id="buscaLojasSidebar" oninput="filtrarLojasSidebar()" placeholder="Pesquisar loja" aria-label="Pesquisar loja" class="field mt-3 shrink-0">
+        <ul id="listaLojasSidebar" class="custom-scroll mt-2 max-h-80 min-h-0 flex-1 overflow-y-auto lg:max-h-none"></ul>
+    </div>
+</section>
+    </div>

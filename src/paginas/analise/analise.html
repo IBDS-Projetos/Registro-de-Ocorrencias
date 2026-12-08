@@ -1,0 +1,89 @@
+<!-- Página /analise: indicadores e gráficos -->
+<div id="secAnalise" data-pagina="analise" class="col-span-12 flex flex-col gap-5">
+    <section id="kpisAnalise" class="kpi-ledger grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Indicadores do período"></section>
+
+    <div id="analiseVazia" class="hidden card"></div>
+
+    <div id="analiseGraficos" class="flex flex-col gap-5">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3 [&>*]:min-w-0">
+        <div class="lg:col-span-2">
+        <section class="card overflow-hidden">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Ocorrências ao longo do período</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Por dia; períodos acima de 2 meses aparecem por mês. Clique numa barra para ver os detalhes</p>
+            </header>
+            <div id="fsEvolucao" class="chart-wrapper relative p-4 pt-10">
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsEvolucao')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartEvolucao')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box relative w-full" style="height:300px"><canvas id="chartEvolucao"></canvas></div>
+            </div>
+        </section>
+        </div>
+        <!-- lg:h-0 + min-h-full: acompanha a altura do gráfico ao lado em vez de esticar a linha; a legenda rola -->
+        <section class="card flex flex-col overflow-hidden lg:h-0 lg:min-h-full">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Participação de cada motivo</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Quantidade e valor de cada motivo; clique numa fatia para ver os detalhes</p>
+            </header>
+            <div id="fsMotivos" class="chart-wrapper relative shrink-0 p-4 pt-10">
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsMotivos')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartPizzaMotivos')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box relative w-full" style="height:170px"><canvas id="chartPizzaMotivos"></canvas></div>
+            </div>
+            <ul id="listaMotivos" class="min-h-0 flex-1 overflow-y-auto border-t border-zinc-100 px-5 py-1.5 [scrollbar-width:thin] dark:border-zinc-800" aria-label="Motivos do período"></ul>
+        </section>
+    </div>
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        <section class="card overflow-hidden">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Lojas com mais ocorrências</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Todas as lojas com ocorrências no período; clique numa barra para ver os detalhes</p>
+            </header>
+            <div id="fsLojas" class="chart-wrapper relative p-4 pt-10">
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsLojas')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartBarrasLojas')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box is-virtual relative w-full" style="height:340px"><div class="chart-sticky"><canvas id="chartBarrasLojas"></canvas></div><div class="chart-spacer" aria-hidden="true"></div></div>
+            </div>
+        </section>
+        <section class="card overflow-hidden">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Colaboradores com mais ocorrências</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Todos do período; alterne entre volume e quantidade e clique para ver os detalhes</p>
+            </header>
+            <div id="fsSeparadores" class="chart-wrapper relative p-4 pt-10">
+                <button type="button" onclick="toggleModoSeparadores()" class="absolute right-20 top-2 z-10 h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800" title="Alternar entre volume e quantidade de ocorrências">Volume</button>
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsSeparadores')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartBarrasSeparadores')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box is-virtual relative w-full" style="height:340px"><div class="chart-sticky"><canvas id="chartBarrasSeparadores"></canvas></div><div class="chart-spacer" aria-hidden="true"></div></div>
+            </div>
+        </section>
+    </div>
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        <section class="card overflow-hidden">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Valor por colaborador</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Todos os colaboradores do período, em R$; clique para ver os detalhes</p>
+            </header>
+            <div id="fsValorSeparadores" class="chart-wrapper relative p-4 pt-10">
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsValorSeparadores')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartBarrasValorSeparadores')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box is-virtual relative w-full" style="height:340px"><div class="chart-sticky"><canvas id="chartBarrasValorSeparadores"></canvas></div><div class="chart-spacer" aria-hidden="true"></div></div>
+            </div>
+        </section>
+        <section class="card overflow-hidden">
+            <header class="border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Valor por loja</h3>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Todas as lojas do período, em R$; clique para ver os detalhes</p>
+            </header>
+            <div id="fsValorLojas" class="chart-wrapper relative p-4 pt-10">
+                <button type="button" data-fs-btn onclick="toggleFullscreen('fsValorLojas')" class="btn-icon absolute right-2 top-2 z-10" title="Tela cheia" aria-label="Tela cheia"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg></button>
+                <button type="button" data-fs-download onclick="downloadChartPptx('chartValorLojas')" class="btn-icon absolute right-11 top-2 z-10 hidden" title="Baixar PPTX" aria-label="Baixar PPTX"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12M8 11l4 4 4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></button>
+                <div class="chart-box is-virtual relative w-full" style="height:340px"><div class="chart-sticky"><canvas id="chartValorLojas"></canvas></div><div class="chart-spacer" aria-hidden="true"></div></div>
+            </div>
+        </section>
+    </div>
+    </div>
+
+    <!-- detalhes do item clicado num gráfico (src/paginas/analise/detalhe.ts) -->
+    <div id="detalheAnalise" role="dialog" aria-label="Detalhes do item" tabindex="-1" class="card fixed z-[10000] hidden w-80 overflow-hidden shadow-xl outline-none"></div>
+</div>

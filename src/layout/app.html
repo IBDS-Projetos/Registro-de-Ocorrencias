@@ -1,0 +1,31 @@
+<!-- Moldura do sistema (só aparece com login). Os comentários-marcadores são trocados no main.ts -->
+<div id="appContent">
+    <!-- modais -->
+    <!-- menu-lateral -->
+    <!-- ===== CONTEÚDO ===== -->
+    <main class="main-content">
+        <div class="mx-auto w-full max-w-[90rem]">
+            <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h1 id="paginaTitulo" class="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-zinc-900 dark:text-zinc-50">Lançamento</h1>
+                    <p id="paginaSubtitulo" class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Avarias, sobras e faltas por colaborador e loja.</p>
+                </div>
+                <div id="filtroPeriodo" class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+                    <div class="min-w-0 flex-1 sm:flex-none">
+                        <label for="rankDataInicio" class="field-label">De</label>
+                        <input type="date" id="rankDataInicio" class="field sm:w-auto">
+                    </div>
+                    <div class="min-w-0 flex-1 sm:flex-none">
+                        <label for="rankDataFim" class="field-label">Até</label>
+                        <input type="date" id="rankDataFim" class="field sm:w-auto">
+                    </div>
+                    <button type="button" onclick="aplicarFiltroData()" class="btn-secondary">Filtrar</button>
+                </div>
+            </header>
+    
+            <div class="grid grid-cols-12 gap-5 [&>*]:min-w-0">
+                <!-- paginas -->
+            </div>
+        </div>
+    </main>
+</div>

@@ -1,0 +1,32 @@
+<!-- Página /login -->
+<div id="loginScreen">
+    <div class="grid w-full md:grid-cols-[1.6fr_1fr]">
+        <aside class="hidden flex-col items-center justify-center bg-shell p-12 md:flex" aria-hidden="true">
+            <img src="/logo.svg" alt="" class="w-36 object-contain">
+            <p class="mt-8 text-center font-display text-4xl font-semibold tracking-tight text-white">Registro de ocorrências</p>
+            <div class="brand-lines"><span></span><span></span><span></span></div>
+        </aside>
+        <div class="flex min-h-dvh flex-col items-center justify-center px-4 py-8">
+            <main class="slide-up w-full max-w-md px-6 py-8 sm:px-10">
+                <header class="flex flex-col items-center text-center">
+                    <img src="/logo.svg" alt="" class="mb-6 h-20 w-20 object-contain md:hidden">
+                    <h1 class="font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-zinc-900 dark:text-white">Entrar</h1>
+                    <p class="mt-2 text-[15px] text-zinc-600 dark:text-zinc-400">Use seu código e senha.</p>
+                </header>
+                <form id="loginForm" class="mt-8 flex flex-col gap-5">
+                    <div>
+                        <label for="loginCodigo" class="field-label">Código</label>
+                        <input type="text" id="loginCodigo" class="field !h-11 !text-base" placeholder="Ex: 3375" autocomplete="username" required>
+                    </div>
+                    <div>
+                        <label for="loginSenha" class="field-label">Senha</label>
+                        <input type="password" id="loginSenha" class="field !h-11 !text-base" placeholder="••••••••" autocomplete="current-password" required>
+                    </div>
+                    <p id="loginError" class="login-error hidden rounded-lg bg-bad/10 px-3 py-2 text-sm font-medium text-bad dark:text-bad-light" role="alert"></p>
+                    <button type="submit" id="loginBtn" class="btn-primary mt-2 !h-11 w-full !text-[15px]">Entrar</button>
+                </form>
+            </main>
+            <footer class="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">Desenvolvido por <span class="font-bold text-zinc-700 dark:text-zinc-200">IBDS</span></footer>
+        </div>
+    </div>
+</div>

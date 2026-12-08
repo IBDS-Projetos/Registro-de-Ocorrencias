@@ -1,0 +1,62 @@
+<!-- ===== BARRA SUPERIOR (celular) ===== -->
+<header class="mobile-bar sticky top-0 z-40 flex items-center gap-2 border-b border-zinc-800 bg-shell px-3 py-2">
+    <button type="button" onclick="toggleSidebar()" class="flex h-10 w-10 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-800" aria-label="Abrir menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <img src="/logo.svg" alt="" class="h-7 w-7">
+    <span class="font-display text-base font-semibold text-white">Ocorrências</span>
+</header>
+
+<!-- ===== BARRA LATERAL ===== -->
+<aside class="sidebar" aria-label="Menu">
+    <div class="sidebar-brand flex items-center justify-between gap-2 pb-4">
+        <a href="/lancamento" data-pagina-link="lancamento" class="nav-label flex min-w-0 items-center gap-2.5">
+            <img src="/logo.svg" alt="" class="h-8 w-8 shrink-0">
+            <span class="truncate font-display text-[17px] font-semibold tracking-tight text-white">Ocorrências</span>
+        </a>
+        <button type="button" onclick="toggleSidebar()" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200" aria-label="Recolher ou expandir menu" title="Recolher ou expandir menu">
+            <svg id="topbarSidebarIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+    </div>
+
+    <nav class="flex flex-col gap-1 border-t border-zinc-800 pt-4" aria-label="Páginas">
+        <p class="nav-group">Registro</p>
+        <a href="/lancamento" class="nav-item" data-pagina-link="lancamento" title="Lançamento">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="nav-label">Lançamento</span>
+        </a>
+        <a href="/analise" class="nav-item" data-pagina-link="analise" title="Análise">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+            <span class="nav-label">Análise</span>
+        </a>
+        <a href="/registros" class="nav-item" data-pagina-link="registros" title="Registros">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 103-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>
+            <span class="nav-label">Registros</span>
+        </a>
+
+        <p class="nav-group mt-4">Ajustes</p>
+        <a href="/cadastros" class="nav-item" data-pagina-link="cadastros" title="Cadastros">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8"/></svg>
+            <span class="nav-label">Cadastros</span>
+        </a>
+        <a href="/ajustes" class="nav-item" data-pagina-link="ajustes" title="Ajustes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            <span class="nav-label">Ajustes</span>
+        </a>
+    </nav>
+
+    <div class="mt-auto flex flex-col gap-2 border-t border-zinc-800 pt-4">
+        <button type="button" onclick="toggleModoNoturno()" class="nav-item justify-center border border-zinc-700 !text-zinc-200" title="Alternar modo noturno">
+            <svg id="modoNoturnoIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+            <span id="modoNoturnoLabel" class="nav-label">Modo noturno</span>
+        </button>
+        <button type="button" id="btnLogout" onclick="alternarMenuPerfil(event)" class="nav-item" title="Minha conta" aria-label="Minha conta" aria-haspopup="menu" aria-expanded="false" aria-controls="menuPerfil">
+            <span id="sidebarAvatar" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-zinc-950">U</span>
+            <span class="nav-label min-w-0">
+                <span id="sidebarUserName" class="block truncate text-zinc-100">Usuário</span>
+                <span class="block text-xs font-medium text-zinc-500">Minha conta</span>
+            </span>
+        </button>
+        <p class="nav-label text-center text-[10px] text-zinc-500">Desenvolvido por <span class="font-bold text-zinc-300">IBDS</span></p>
+    </div>
+</aside>

@@ -1,0 +1,39 @@
+<!-- Página /ajustes: motivos e preços por EAN -->
+<div id="secAjustes" data-pagina="ajustes" class="col-span-12 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+    <section class="card p-5" aria-labelledby="tituloMotivo">
+        <h3 id="tituloMotivo" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Motivos das ocorrências</h3>
+        <p class="mt-0.5 mb-4 text-xs text-zinc-500 dark:text-zinc-400">Aparecem no lançamento, nos rankings e na análise, com a cor escolhida.</p>
+        <div id="avisoMotivos" class="mb-4 hidden rounded-lg border border-accent/40 bg-accent/10 p-3 text-xs text-zinc-700 dark:text-zinc-200">
+            A tabela de motivos ainda não existe no banco. Rode o arquivo <code class="font-semibold">supabase/motivos.sql</code> no SQL Editor do Supabase para cadastrar motivos. Até lá, valem os quatro de sempre.
+        </div>
+        <input type="hidden" id="editMotivoId">
+        <div class="flex items-end gap-2">
+            <div class="min-w-0 flex-1">
+                <label for="motivoNome" class="field-label">Nome</label>
+                <input type="text" id="motivoNome" placeholder="Ex: Troca" class="field" maxlength="40">
+            </div>
+            <div>
+                <label for="motivoCor" class="field-label">Cor</label>
+                <input type="color" id="motivoCor" value="#64768a" class="h-10 w-12 cursor-pointer rounded-lg border border-zinc-300 bg-white p-1 dark:border-zinc-700 dark:bg-zinc-900">
+            </div>
+            <button type="button" id="btnSalvarMotivo" onclick="cadastrarMotivo()" class="btn-primary">Adicionar</button>
+            <button type="button" id="btnCancelarMotivo" onclick="cancelarEdicaoMotivo()" class="btn-secondary hidden">Cancelar</button>
+        </div>
+        <ul id="listaMotivosAjustes" class="mt-4"></ul>
+    </section>
+
+    <section class="card p-5" aria-labelledby="tituloPrecos">
+        <h3 id="tituloPrecos" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Preços por EAN</h3>
+        <p class="mt-0.5 mb-4 text-xs text-zinc-500 dark:text-zinc-400">Importe uma planilha com as colunas EAN e Valor. Os preços ficam só neste navegador e preenchem o valor da ocorrência sozinhos.</p>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="abrirSeletorArquivoEan()" class="btn-primary">Importar planilha</button>
+            <button type="button" onclick="baixarTemplatePrecos()" class="btn-secondary">Baixar modelo</button>
+            <button type="button" onclick="limparPrecosEan()" class="inline-flex h-10 items-center justify-center rounded-lg border border-bad/30 px-4 text-sm font-medium text-bad transition hover:bg-bad/10 dark:text-bad-light">Apagar preços</button>
+        </div>
+        <div class="mt-5 flex items-center gap-2">
+            <input type="search" id="buscaPrecos" oninput="renderPrecosEan()" placeholder="Pesquisar EAN" aria-label="Pesquisar EAN" class="field min-w-0 flex-1">
+            <span id="contagemPrecos" class="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+        </div>
+        <div id="listaPrecos" class="custom-scroll relative mt-2 h-80 overflow-y-auto"></div>
+    </section>
+</div>
